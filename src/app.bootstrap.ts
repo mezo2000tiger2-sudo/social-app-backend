@@ -19,6 +19,7 @@ import RedisService from "./DB/connectRedis.js";
 import S3Service from "./DB/services/s3.service.js";
 import { pipeline } from "node:stream/promises";
 import notificationService from "./DB/services/notification.service.js";
+import postRoute from "./DB/modules/post/post.controller.js";
 
 const port = PORT;
 const app = express();
@@ -46,6 +47,7 @@ const bootstrap = async () => {
 
     app.use("/auth", authRoute);
     app.use("/users", userRoute);
+    app.use("/posts", postRoute);
 
     app.post(
         "/send-notification",

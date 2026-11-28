@@ -23,3 +23,5 @@ export const AWS_S3_BUCKET_NAME=process.env.AWS_S3_BUCKET_NAME!
 export const AWS_S3_ACCESS_KEY=process.env.AWS_S3_ACCESS_KEY!
 export const AWS_S3_Secret_ACCESS_KEY=process.env.AWS_S3_Secret_ACCESS_KEY!
 export const AWS_S3_ENDPOINT = process.env.AWS_S3_ENDPOINT!
+export const CLOUDINRAY_API_KEY = +process.env.CLOUDINRAY_API_KEY!
+export const CLOUDINRAY_API_SECRET= process.env.CLOUDINRAY_API_SECRET!

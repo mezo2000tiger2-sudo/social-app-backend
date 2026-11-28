@@ -12,4 +12,6 @@ export declare const AWS_S3_BUCKET_NAME: string;
 export declare const AWS_S3_ACCESS_KEY: string;
 export declare const AWS_S3_Secret_ACCESS_KEY: string;
 export declare const AWS_S3_ENDPOINT: string;
+export declare const CLOUDINRAY_API_KEY: number;
+export declare const CLOUDINRAY_API_SECRET: string;
 //# sourceMappingURL=config.service.d.ts.map

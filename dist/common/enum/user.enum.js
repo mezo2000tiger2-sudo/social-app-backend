@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.providorEnum = exports.roleEnum = exports.GenderEnum = void 0;
+exports.AllowEnum = exports.AvailabilityEnum = exports.providorEnum = exports.roleEnum = exports.GenderEnum = void 0;
 var GenderEnum;
 (function (GenderEnum) {
     GenderEnum["male"] = "male";
@@ -16,4 +16,14 @@ var providorEnum;
     providorEnum["system"] = "system";
     providorEnum["google"] = "google";
 })(providorEnum || (exports.providorEnum = providorEnum = {}));
+var AvailabilityEnum;
+(function (AvailabilityEnum) {
+    AvailabilityEnum["public"] = "public";
+    AvailabilityEnum["private"] = "private";
+})(AvailabilityEnum || (exports.AvailabilityEnum = AvailabilityEnum = {}));
+var AllowEnum;
+(function (AllowEnum) {
+    AllowEnum["allow"] = "allow";
+    AllowEnum["notAllow"] = "notAllow";
+})(AllowEnum || (exports.AllowEnum = AllowEnum = {}));
 //# sourceMappingURL=user.enum.js.map

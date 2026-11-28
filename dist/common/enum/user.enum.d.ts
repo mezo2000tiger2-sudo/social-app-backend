@@ -10,4 +10,12 @@ export declare enum providorEnum {
     system = "system",
     google = "google"
 }
+export declare enum AvailabilityEnum {
+    public = "public",
+    private = "private"
+}
+export declare enum AllowEnum {
+    allow = "allow",
+    notAllow = "notAllow"
+}
 //# sourceMappingURL=user.enum.d.ts.map
