@@ -9,8 +9,8 @@ export interface IPost {
     }[];
     createdBy: Types.ObjectId;
     folderId: string;
-    tags: Types.ObjectId[];
-    likes: Types.ObjectId[];
+    tags?: Types.ObjectId[];
+    likes?: Types.ObjectId[];
     allowComment: AllowEnum;
     availability: AvailabilityEnum;
 }

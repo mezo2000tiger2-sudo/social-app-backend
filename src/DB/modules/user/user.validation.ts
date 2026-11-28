@@ -12,10 +12,7 @@ export const updateProfileSchema = {
       gender: z.enum([GenderEnum.male, GenderEnum.female], 'gender must be either male or female'),
       phone: z.coerce.number(),
     })
-    .partial()
-    .refine((value) => Object.keys(value).length > 0, {
-      message: 'at least one field is required',
-    }),
+    .partial(),
 };
 
 export const updatePasswordSchema = {

@@ -260,7 +260,6 @@ class AuthService {
                 fName: given_name!,
                 lName: family_name!,
                 email: email!,
-                profileImage: picture!,
                 isConfirmed: Boolean(email_verified),
                 providor: providorEnum.google,
                 password: Hash(randomUUID()),

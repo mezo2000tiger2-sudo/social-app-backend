@@ -3,11 +3,10 @@ import { IUser } from "../../models/user.model.js";
 import { UserRepository } from "../../repositories/user.repository.js";
 import { Compare, Hash } from "../../../common/security/hash.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
-import S3Service from "../../services/s3.service.js";
+import cloudinary from "../../../common/utils/cloudinary.js";
 
 class AuthService {
     private readonly _userRepo = new UserRepository();
-    private readonly _S3Service = new S3Service();
 
     getProfile = async (req: Request, res: Response, next: NextFunction) => {
         const user = req.user;
@@ -19,27 +18,56 @@ class AuthService {
     updateProfile = async (req: Request, res: Response, next: NextFunction) => {
         let updatedUser;
         const user = req.user!;
+        const file = req.file;
+        const oldPublicIds = (user.profileImage ?? [])
+            .map((image) => image.publicId)
+            .filter((publicId): publicId is string => Boolean(publicId));
         const { fName, lName, age, gender, phone } = req.body;
-        const key = req.file
-            ? await this._S3Service.uploadFile({
-                  file: req.file,
-                  path: "Avatar",
-              })
-            : undefined;
+        if (!file && Object.keys(req.body).length === 0) {
+            throw new AppError("at least one field is required", 400);
+        }
         const updateQuery: Partial<IUser> = {};
         if (fName !== undefined) updateQuery.fName = fName;
         if (lName !== undefined) updateQuery.lName = lName;
         if (age !== undefined) updateQuery.age = Number(age);
         if (gender !== undefined) updateQuery.gender = gender;
         if (phone !== undefined) updateQuery.phone = Number(phone);
-        if (key !== undefined) updateQuery.profileImage = key;
+        if (file)
+            updateQuery.profileImage = [
+                { url: file.path, publicId: file.filename },
+            ];
 
-        updatedUser = await this._userRepo.findByIdAndUpdate({
-            id: user._id,
-            update: updateQuery,
-        });
+        try {
+            updatedUser = await this._userRepo.findByIdAndUpdate({
+                id: user._id,
+                update: updateQuery,
+            });
+            if (!updatedUser) throw new AppError("user not found", 404);
+        } catch (error) {
+            if (file) {
+                await cloudinary.uploader.destroy(file.filename, {
+                    resource_type: file.resource_type ?? "image",
+                });
+            }
+            throw error;
+        }
 
-        if (!updatedUser) throw new AppError("user not found", 404);
+        if (file) {
+            for (const publicId of oldPublicIds) {
+                if (publicId === file.filename) continue;
+                try {
+                    await cloudinary.uploader.destroy(publicId, {
+                        resource_type: file.resource_type ?? "image",
+                    });
+                } catch (error) {
+                    console.error(
+                        "failed to delete old cloudinary image",
+                        publicId,
+                        error,
+                    );
+                }
+            }
+        }
 
         res.locals.data = updatedUser;
         res.locals.statusCode = 200;

@@ -3,12 +3,17 @@ import { GenderEnum, providorEnum, roleEnum } from "../../common/enum/user.enum.
 import { AppError } from "../../common/utils/globalErrorHandling.js";
 import { Hash } from "../../common/security/hash.js";
 
+export interface IUserProfileImage {
+    url: string;
+    publicId: string;
+}
+
 export interface IUser {
     fName: string;
     lName: string;
     email: string;
     password: string;
-    profileImage: string;
+    profileImage: IUserProfileImage[];
     gender?: GenderEnum | undefined;
     role?: roleEnum | undefined;
     isConfirmed: Boolean;
@@ -18,6 +23,14 @@ export interface IUser {
     isDeleted?:Boolean,
     changeCredentialsAt?:Date,
 }
+
+const profileImageSchema = new mongoose.Schema<IUserProfileImage>(
+    {
+        url: { type: String, required: true },
+        publicId: { type: String, required: true },
+    },
+    { _id: false },
+);
 
 const userSchema = new mongoose.Schema<IUser>({
     fName:{
@@ -73,7 +86,7 @@ const userSchema = new mongoose.Schema<IUser>({
         max:[100,'age must be at most 100'],
     },
     phone:Number,
-    profileImage:String,
+    profileImage: { type: [profileImageSchema], default: [] },
     isConfirmed:Boolean,
     changeCredentialsAt:Date,
     isDeleted:Boolean,
