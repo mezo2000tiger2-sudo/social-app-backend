@@ -1,96 +1,78 @@
 import { NextFunction, Request, Response } from "express";
-import { IUser } from "../../models/user.model.js";
-import { UserRepository } from "../../repositories/user.repository.js";
-import { Compare, Hash } from "../../../common/security/hash.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
+import { PostsRepository } from "../../repositories/posts.repository.js";
+import { UserRepository } from "../../repositories/user.repository.js";
+import RedisService from "../../connectRedis.js";
+import { Types } from "mongoose";
+import cloudinary from "../../../common/utils/cloudinary.js";
+import notificationService from "../../services/notification.service.js";
 
-class AuthService {
+class PostService {
+    private readonly _postRepo = new PostsRepository();
     private readonly _userRepo = new UserRepository();
 
-    getProfile = async (req: Request, res: Response, next: NextFunction) => {
-        const user = req.user;
+    createrPost = async (req: Request, res: Response, next: NextFunction) => {
+        const { content, tags, allowComment, availability } = req.body;
 
-        res.locals.data = user;
-        res.locals.statusCode = 200;
-        next();
-    };
-    updateProfile = async (req: Request, res: Response, next: NextFunction) => {
-        let updatedUser;
-        const user = req.user!;
-        const { fName, lName, age, gender, phone } = req.body;
-        const updateQuery: Partial<IUser> = {};
-        if (fName !== undefined) updateQuery.fName = fName;
-        if (lName !== undefined) updateQuery.lName = lName;
-        if (age !== undefined) updateQuery.age = Number(age);
-        if (gender !== undefined) updateQuery.gender = gender;
-        if (phone !== undefined) updateQuery.phone = Number(phone);
-        if (req.file)
-            updateQuery.profileImage = [
-                { url: req.file.path, publicId: req.file.filename },
-            ];
-
-        updatedUser = await this._userRepo.findByIdAndUpdate({
-            id: user._id,
-            update: updateQuery,
-        });
-
-        if (!updatedUser) throw new AppError("user not found", 404);
-
-        res.locals.data = updatedUser;
-        res.locals.statusCode = 200;
-        next();
-    };
-
-    searchUsers = async (req: Request, res: Response, next: NextFunction) => {
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 10;
-        const search = String(req.query.search ?? "").replace(
-            /[.*+?^${}()|[\]\\]/g,
-            "\\$&",
-        );
-
-        const users = await this._userRepo.find({
-            filter: {
-                $or: [
-                    { fName: new RegExp(search, "i") },
-                    { lName: new RegExp(search, "i") },
-                ],
-            },
-            options: {
-                select: "-password",
-                skip: (page - 1) * limit,
-                limit,
-            },
-        });
-
-        res.locals.data = users;
-        res.locals.statusCode = 200;
-    };
-
-    updatePassword = async (
-        req: Request,
-        res: Response,
-        next: NextFunction,
-    ) => {
-        const { oldpassword, newpassword } = req.body;
-        const user = req.user!;
-        if (!Compare(oldpassword, user.password)) {
-            throw new AppError("inValid old password", 401);
+        let fcmTokens: string[] = [];
+        let mentions: Types.ObjectId[] = [];
+        if (tags?.length) {
+            const users = await this._userRepo.find({
+                filter: {
+                    _id: { $in: tags },
+                },
+            });
+            if (users.length !== tags.length) {
+                throw new AppError("some id tags not exist");
+            }
+            for (const user of users) {
+                if (user._id == req.user._id) {
+                    throw new AppError("you can tag your self");
+                }
+                const tokens = await RedisService.getFCMs(user._id);
+                fcmTokens.push(...tokens);
+                mentions.push(user._id);
+            }
         }
-        user.password = Hash(newpassword);
-        user.changeCredentialsAt = new Date();
-        const updatedUser = await this._userRepo.findByIdAndUpdate({
-            id: user._id,
-            update: {
-                password: user.password,
-                changeCredentialsAt: user.changeCredentialsAt,
-            },
+        const { folderId } = req;
+        const attachments = (Array.isArray(req.files) ? req.files : []).map(
+            (file) => ({
+                url: file.path,
+                publicId: file.filename,
+            }),
+        );
+        const post = await this._postRepo.create({
+            content,
+            allowComment,
+            availability,
+            tags: mentions,
+            createdBy: req.user._id,
+            folderId,
+            attachments,
         });
-
-        res.locals.data = updatedUser;
+        if (!post) {
+            await Promise.all(
+                (Array.isArray(req.files) ? req.files : []).map((file) =>
+                    cloudinary.uploader.destroy(file.filename, {
+                        resource_type: file.resource_type ?? "image",
+                    }),
+                ),
+            );
+            throw new AppError('failed to create')
+        }
+        if(fcmTokens?.length){
+            await notificationService.sendNotifications({
+                tokens:fcmTokens,
+                data:{
+                    title:`${req.user.fName} taged you on post`,
+                    body:'you have new tag on post'
+                }
+            })
+        }
+        res.locals.data = post;
         res.locals.statusCode = 201;
         next();
     };
 }
 
-export default new AuthService();
+export default new PostService();

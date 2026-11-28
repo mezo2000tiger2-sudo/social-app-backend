@@ -6,8 +6,7 @@ export const createPostSchema = {
     body: z
         .strictObject({
             content: z.string().min(1).trim().optional(),
-            attachments: z.array(generalRules.file).optional(),
-
+            attachment: z.array(generalRules.file).optional(),
             allowComment: z.enum(AllowEnum).default(AllowEnum.allow),
             availability: z
                 .enum(AvailabilityEnum)
@@ -15,7 +14,7 @@ export const createPostSchema = {
             tags: z.array(generalRules.id).optional(),
         })
         .superRefine((args, ctx) => {
-            if (!args.content && !args.attachments?.length) {
+            if (!args.content && !args.attachment?.length) {
                 ctx.addIssue({
                     code: "custom",
                     message: "content is required",

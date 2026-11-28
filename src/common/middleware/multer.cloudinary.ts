@@ -12,13 +12,21 @@ declare global {
         }
     }
 }
+type CustomStorage = string | ((req: Request) => string);
+
 export function multerCloudinary({
     customStorage = "general",
     customTypes = [],
-}: { customStorage?: string; customTypes?: string[] } = {}) {
-    const folder = `social-app/uploads/${customStorage}`;
+}: { customStorage?: CustomStorage; customTypes?: string[] } = {}) {
+    const getFolder = (req: Request) => {
+        const storage =
+            typeof customStorage === "function" ? customStorage(req) : customStorage;
+        return `social-app/${storage}`;
+    };
+
     const storage: StorageEngine = {
         _handleFile(req, file, cb) {
+            const folder = getFolder(req);
             let settled = false;
             const finish = (
                 error?: unknown,

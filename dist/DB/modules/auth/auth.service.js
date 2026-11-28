@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const globalErrorHandling_js_1 = require("../../../common/utils/globalErrorHandling.js");
+const cloudinary_js_1 = __importDefault(require("../../../common/utils/cloudinary.js"));
 const user_repository_js_1 = require("../../repositories/user.repository.js");
 const connectRedis_js_1 = __importDefault(require("../../connectRedis.js"));
 const hash_js_1 = require("../../../common/security/hash.js");
@@ -64,12 +65,12 @@ class AuthService {
         const { email, password } = req.body;
         const user = await this._userRepo.findOne({
             filter: {
-                email: email.toLowerCase(),
+                email: email.trim().toLowerCase(),
                 isConfirmed: { $exists: true },
             },
         });
         if (!user) {
-            throw new globalErrorHandling_js_1.AppError("email not exist", 401);
+            throw new globalErrorHandling_js_1.AppError("email not exist or not confirmed", 401);
         }
         if (user.providor !== user_enum_js_1.providorEnum.system) {
             throw new globalErrorHandling_js_1.AppError(`login with your original provider = ${user.providor}`, 400);
@@ -216,11 +217,29 @@ class AuthService {
             },
         });
         if (!user) {
+            let profileImage = [];
+            if (picture) {
+                try {
+                    const uploaded = await cloudinary_js_1.default.uploader.upload(picture, {
+                        folder: "social-app/uploads/avatars",
+                        resource_type: "image",
+                    });
+                    profileImage = [
+                        {
+                            url: uploaded.secure_url,
+                            publicId: uploaded.public_id,
+                        },
+                    ];
+                }
+                catch (error) {
+                    console.error("failed to upload google profile picture", error);
+                }
+            }
             const [created] = await this._userRepo.create({
                 fName: given_name,
                 lName: family_name,
                 email: email,
-                profileImage: picture,
+                profileImage,
                 isConfirmed: Boolean(email_verified),
                 providor: user_enum_js_1.providorEnum.google,
                 password: (0, hash_js_1.Hash)((0, node_crypto_1.randomUUID)()),

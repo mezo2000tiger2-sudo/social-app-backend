@@ -5,7 +5,7 @@ import { Compare, Hash } from "../../../common/security/hash.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
 import cloudinary from "../../../common/utils/cloudinary.js";
 
-class AuthService {
+class UserService {
     private readonly _userRepo = new UserRepository();
 
     getProfile = async (req: Request, res: Response, next: NextFunction) => {
@@ -126,4 +126,4 @@ class AuthService {
     };
 }
 
-export default new AuthService();
+export default new UserService();

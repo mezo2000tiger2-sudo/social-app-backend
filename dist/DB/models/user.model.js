@@ -5,6 +5,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const mongoose_1 = __importDefault(require("mongoose"));
 const user_enum_js_1 = require("../../common/enum/user.enum.js");
+const profileImageSchema = new mongoose_1.default.Schema({
+    url: { type: String, required: true },
+    publicId: { type: String, required: true },
+}, { _id: false });
 const userSchema = new mongoose_1.default.Schema({
     fName: {
         type: String,
@@ -59,7 +63,7 @@ const userSchema = new mongoose_1.default.Schema({
         max: [100, 'age must be at most 100'],
     },
     phone: Number,
-    profileImage: String,
+    profileImage: { type: [profileImageSchema], default: [] },
     isConfirmed: Boolean,
     changeCredentialsAt: Date,
     isDeleted: Boolean,

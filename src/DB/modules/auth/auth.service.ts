@@ -76,13 +76,13 @@ class AuthService {
 
         const user = await this._userRepo.findOne({
             filter: {
-                email: email.toLowerCase(),
+                email: email.trim().toLowerCase(),
                 isConfirmed: { $exists: true },
             },
         });
 
         if (!user) {
-            throw new AppError("email not exist", 401);
+            throw new AppError("email not exist or not confirmed", 401);
         }
         if (user.providor !== providorEnum.system) {
             throw new AppError(

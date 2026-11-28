@@ -12,8 +12,8 @@ interface AccessTokenPayload extends JwtPayload {
 declare global {
     namespace Express {
         interface Request {
-            user?: HydratedDocument<IUser>;
-            payload?: AccessTokenPayload;
+            user: HydratedDocument<IUser>;
+            payload: AccessTokenPayload;
         }
     }
 }

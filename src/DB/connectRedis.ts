@@ -1,10 +1,12 @@
 import { createClient, type RedisClientType } from "redis";
 import { REDIS_URI } from "../config/config.service.js";
+import { Types } from "mongoose";
 
 export class RedisService {
     private redis_client: RedisClientType;
     private encode = (value: unknown) => JSON.stringify(value);
-    private decode = (raw: string | null) => (raw === null ? null : JSON.parse(raw));
+    private decode = (raw: string | null) =>
+        raw === null ? null : JSON.parse(raw);
 
     constructor() {
         this.redis_client = createClient({ url: REDIS_URI });
@@ -20,21 +22,40 @@ export class RedisService {
         console.log("Connected to Redis");
     };
 
-
-
-    setValue = async ({ key, value, ttl }: { key: string; value: unknown; ttl?: number }) => {
+    setValue = async ({
+        key,
+        value,
+        ttl,
+    }: {
+        key: string;
+        value: unknown;
+        ttl?: number;
+    }) => {
         const options = ttl ? { EX: ttl } : undefined;
         return this.redis_client.set(key, this.encode(value), options);
     };
-    updateValue = async ({ key, value, ttl }: { key: string; value: unknown; ttl?: number }) => {
+    updateValue = async ({
+        key,
+        value,
+        ttl,
+    }: {
+        key: string;
+        value: unknown;
+        ttl?: number;
+    }) => {
         const options = ttl
             ? { XX: true, EX: ttl }
             : { XX: true, KEEPTTL: true };
-        const result = await this.redis_client.set(key, this.encode(value), options);
+        const result = await this.redis_client.set(
+            key,
+            this.encode(value),
+            options,
+        );
         return result === "OK";
     };
 
-    getValue = async ({ key }: { key: string }) => this.decode(await this.redis_client.get(key));
+    getValue = async ({ key }: { key: string }) =>
+        this.decode(await this.redis_client.get(key));
 
     getTTL = async ({ key }: { key: string }) => {
         const seconds = await this.redis_client.ttl(key);
@@ -60,6 +81,41 @@ export class RedisService {
     exists = async (key: string) => {
         return await this.redis_client.exists(key);
     };
+    key(userId: Types.ObjectId) {
+        return `user:FCM:${userId}`;
+    }
+
+    async addFCM({
+        userId,
+        FCMToken,
+    }: {
+        userId: Types.ObjectId;
+        FCMToken: string;
+    }) {
+        return await this.redis_client.sAdd(this.key(userId), FCMToken);
+    }
+
+    async removeFCM({
+        userId,
+        FCMToken,
+    }: {
+        userId: Types.ObjectId;
+        FCMToken: string;
+    }) {
+        return await this.redis_client.sRem(this.key(userId), FCMToken);
+    }
+
+    async getFCMs(userId: Types.ObjectId) {
+        return await this.redis_client.sMembers(this.key(userId));
+    }
+
+    async hasFCMs(userId: Types.ObjectId) {
+        return await this.redis_client.sCard(this.key(userId));
+    }
+
+    async removeFCMUser(userId: Types.ObjectId) {
+        return await this.redis_client.del(this.key(userId));
+    }
 }
 
 export default new RedisService();
