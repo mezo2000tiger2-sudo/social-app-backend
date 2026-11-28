@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { IUser } from "../../models/user.model.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
+import cloudinary from "../../../common/utils/cloudinary.js";
 import { UserRepository } from "../../repositories/user.repository.js";
 import RedisService from "../../connectRedis.js";
 import { Compare, Hash } from "../../../common/security/hash.js";
@@ -256,10 +257,28 @@ class AuthService {
         });
 
         if (!user) {
+            let profileImage: IUser["profileImage"] = [];
+            if (picture) {
+                try {
+                    const uploaded = await cloudinary.uploader.upload(picture, {
+                        folder: "social-app/uploads/avatars",
+                        resource_type: "image",
+                    });
+                    profileImage = [
+                        {
+                            url: uploaded.secure_url,
+                            publicId: uploaded.public_id,
+                        },
+                    ];
+                } catch (error) {
+                    console.error("failed to upload google profile picture", error);
+                }
+            }
             const [created] = await this._userRepo.create({
                 fName: given_name!,
                 lName: family_name!,
                 email: email!,
+                profileImage,
                 isConfirmed: Boolean(email_verified),
                 providor: providorEnum.google,
                 password: Hash(randomUUID()),
