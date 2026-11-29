@@ -51,6 +51,8 @@ const PostScheme = new mongoose.Schema<IPost>(
     },
 );
 
+PostScheme.index({ createdBy: 1, createdAt: -1 });
+
 const PostModel =
     mongoose.models.Post || mongoose.model<IPost>("Post", PostScheme);
 export default PostModel;

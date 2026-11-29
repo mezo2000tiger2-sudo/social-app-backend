@@ -5,7 +5,7 @@ import { Types } from "mongoose"
 export const generalRules = {
 
     id: z.string().refine((value) => {
-        return Types.ObjectId.isValid(value) ? true : false // cut off: likely "false"
+        return Types.ObjectId.isValid(value) ? true : false 
     }),
     file: z.object({
         fieldname: z.string(),
@@ -15,6 +15,7 @@ export const generalRules = {
         destination: z.string().optional(),
         filename: z.string().optional(),
         path: z.string().optional(),
+        buffer:z.string().optional(),
         size: z.number().optional()
     }),
     email: z.string().email(),

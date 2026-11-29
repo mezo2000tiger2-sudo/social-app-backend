@@ -6,6 +6,7 @@ import RedisService from "../../connectRedis.js";
 import { Types } from "mongoose";
 import cloudinary from "../../../common/utils/cloudinary.js";
 import notificationService from "../../services/notification.service.js";
+import { findPostsByUser } from "./post.helper.js";
 
 class PostService {
     private readonly _postRepo = new PostsRepository();
@@ -26,9 +27,7 @@ class PostService {
                 throw new AppError("some id tags not exist");
             }
             for (const user of users) {
-                if (user._id == req.user._id) {
-                    throw new AppError("you can tag your self");
-                }
+                if (user._id.toString() == req.user._id.toString()) throw new AppError("you can't tag your self");
                 const tokens = await RedisService.getFCMs(user._id);
                 fcmTokens.push(...tokens);
                 mentions.push(user._id);
@@ -58,19 +57,39 @@ class PostService {
                     }),
                 ),
             );
-            throw new AppError('failed to create')
+            throw new AppError("failed to create");
         }
-        if(fcmTokens?.length){
+        if (fcmTokens?.length) {
             await notificationService.sendNotifications({
-                tokens:fcmTokens,
-                data:{
-                    title:`${req.user.fName} taged you on post`,
-                    body:'you have new tag on post'
-                }
-            })
+                tokens: fcmTokens,
+                data: {
+                    title: `${req.user.fName} taged you on post`,
+                    body: "you have new tag on post",
+                },
+            });
         }
         res.locals.data = post;
         res.locals.statusCode = 201;
+        next();
+    };
+
+    getMyPosts = async (req: Request, res: Response, next: NextFunction) => {
+        const posts = await findPostsByUser(req.user._id, req.query, false);
+
+        res.locals.data = posts;
+        res.locals.statusCode = 200;
+        next();
+    };
+
+    getUserPosts = async (req: Request, res: Response, next: NextFunction) => {
+        const { userId } = req.params;
+        if (typeof userId !== "string") {
+            throw new AppError("invalid user id", 400);
+        }
+        const posts = await findPostsByUser(userId, req.query, true);
+
+        res.locals.data = posts;
+        res.locals.statusCode = 200;
         next();
     };
 }

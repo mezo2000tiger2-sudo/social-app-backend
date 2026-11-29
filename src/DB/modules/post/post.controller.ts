@@ -5,7 +5,12 @@ import { multerCloudinary } from "../../../common/middleware/multer.cloudinary.j
 import { MulterEnum } from "../../../common/enum/multer.enum.js";
 import { Validation } from "../../../common/middleware/validation.js";
 import { setFolderId } from "../../../common/middleware/setFolderId.js";
-import { createPostSchema } from "./post.validation.js";
+import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
+import {
+    createPostSchema,
+    getMyPostsSchema,
+    getUserPostsSchema,
+} from "./post.validation.js";
 
 const postRoute = Router();
 
@@ -17,6 +22,22 @@ postRoute.post('/create-post',
             customTypes: MulterEnum.image,
         }).array("attachments",5),
         Validation(createPostSchema),
-    PS.createrPost)
+    PS.createrPost,GlobalSuccessResponse)
+
+postRoute.get(
+    "/my-posts",
+    authentication,
+    Validation(getMyPostsSchema),
+    PS.getMyPosts,
+    GlobalSuccessResponse,
+);
+
+postRoute.get(
+    "/user/:userId",
+    authentication,
+    Validation(getUserPostsSchema),
+    PS.getUserPosts,
+    GlobalSuccessResponse,
+);
 
 export default postRoute;
