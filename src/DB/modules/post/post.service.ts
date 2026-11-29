@@ -6,7 +6,7 @@ import RedisService from "../../connectRedis.js";
 import { Types } from "mongoose";
 import cloudinary from "../../../common/utils/cloudinary.js";
 import notificationService from "../../services/notification.service.js";
-import { findPostsByUser } from "./post.helper.js";
+import { findPostById, findPostsByUser } from "./post.helper.js";
 
 class PostService {
     private readonly _postRepo = new PostsRepository();
@@ -89,6 +89,36 @@ class PostService {
         const posts = await findPostsByUser(userId, req.query, true);
 
         res.locals.data = posts;
+        res.locals.statusCode = 200;
+        next();
+    };
+
+    getMyPost = async (req: Request, res: Response, next: NextFunction) => {
+        const { postId } = req.params;
+        if (typeof postId !== "string") {
+            throw new AppError("invalid post id", 400);
+        }
+        const post = await findPostById(postId, { ownerId: req.user._id });
+        if (!post) {
+            throw new AppError("post not found", 404);
+        }
+
+        res.locals.data = post;
+        res.locals.statusCode = 200;
+        next();
+    };
+
+    getPost = async (req: Request, res: Response, next: NextFunction) => {
+        const { postId } = req.params;
+        if (typeof postId !== "string") {
+            throw new AppError("invalid post id", 400);
+        }
+        const post = await findPostById(postId, { onlyPublic: true });
+        if (!post) {
+            throw new AppError("post not found", 404);
+        }
+
+        res.locals.data = post;
         res.locals.statusCode = 200;
         next();
     };

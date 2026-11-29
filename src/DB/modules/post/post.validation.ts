@@ -59,3 +59,15 @@ export const getUserPostsSchema = {
     }),
     query: z.strictObject(paginationSchema),
 };
+
+const postIdParamSchema = {
+    postId: generalRules.id,
+};
+
+export const getMyPostSchema = {
+    params: z.strictObject(postIdParamSchema),
+};
+
+export const getPostSchema = {
+    params: z.strictObject(postIdParamSchema),
+};

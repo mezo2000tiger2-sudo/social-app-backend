@@ -8,7 +8,9 @@ import { setFolderId } from "../../../common/middleware/setFolderId.js";
 import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
 import {
     createPostSchema,
+    getMyPostSchema,
     getMyPostsSchema,
+    getPostSchema,
     getUserPostsSchema,
 } from "./post.validation.js";
 
@@ -37,6 +39,22 @@ postRoute.get(
     authentication,
     Validation(getUserPostsSchema),
     PS.getUserPosts,
+    GlobalSuccessResponse,
+);
+
+postRoute.get(
+    "/my-posts/:postId",
+    authentication,
+    Validation(getMyPostSchema),
+    PS.getMyPost,
+    GlobalSuccessResponse,
+);
+
+postRoute.get(
+    "/:postId",
+    authentication,
+    Validation(getPostSchema),
+    PS.getPost,
     GlobalSuccessResponse,
 );
 

@@ -22,3 +22,20 @@ export async function findPostsByUser(
         options: { sort: { createdAt: -1 }, skip: (page - 1) * limit, limit },
     });
 }
+
+export async function findPostById(
+    postId: Types.ObjectId | string,
+    {
+        ownerId,
+        onlyPublic = false,
+    }: {
+        ownerId?: Types.ObjectId | string;
+        onlyPublic?: boolean;
+    } = {},
+) {
+    const filter: QueryFilter<IPost> = { _id: postId };
+    if (ownerId) filter.createdBy = ownerId;
+    if (onlyPublic) filter.availability = AvailabilityEnum.public;
+
+    return postRepo.findOne({ filter });
+}
