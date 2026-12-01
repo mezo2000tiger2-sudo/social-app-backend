@@ -34,6 +34,42 @@ export const createPostSchema = {
             }
         }),
 };
+export const updatePostSchema = {
+    body: z
+        .strictObject({
+            content: z.string().min(1).trim().optional(),
+            attachment: z.array(generalRules.file).optional(),
+            allowComment: z.enum(AllowEnum).default(AllowEnum.allow),
+            availability: z
+                .enum(AvailabilityEnum)
+                .default(AvailabilityEnum.public),
+            tags: z.array(generalRules.id).optional(),
+            removeTags: z.array(generalRules.id).optional(),
+            removeFiles: z.array(z.string()).optional(),
+        })
+        .superRefine((args, ctx) => {
+            if (!args.content && !args.attachment?.length) {
+                ctx.addIssue({
+                    code: "custom",
+                    message: "content is required",
+                    origin: ["content"],
+                });
+            }
+
+            if (args?.tags?.length) {
+                const uniqueTags = new Set(args.tags);
+                if (args.tags.length !== uniqueTags.size) {
+                    ctx.addIssue({
+                        code: "custom",
+                        message: "Duplicate on tags id",
+                        origin: ["tags"],
+                    });
+                }
+            }
+        }),
+};
+
+
 
 const paginationSchema = {
     page: z.coerce

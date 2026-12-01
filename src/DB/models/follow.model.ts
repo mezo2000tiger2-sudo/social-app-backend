@@ -1,4 +1,4 @@
-import mongoose, { HydratedDocument } from "mongoose";
+import mongoose from "mongoose";
 import { AppError } from "../../common/utils/globalErrorHandling.js";
 
 export interface IFollow {

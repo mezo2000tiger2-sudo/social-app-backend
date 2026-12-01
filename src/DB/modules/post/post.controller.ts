@@ -12,7 +12,9 @@ import {
     getMyPostsSchema,
     getPostSchema,
     getUserPostsSchema,
+    updatePostSchema,
 } from "./post.validation.js";
+import { setPostFolderId } from "./post.helper.js";
 
 const postRoute = Router();
 
@@ -24,34 +26,27 @@ postRoute.post('/create-post',
             customTypes: MulterEnum.image,
         }).array("attachments",5),
         Validation(createPostSchema),
-    PS.createrPost,GlobalSuccessResponse)
+    PS.createPost,GlobalSuccessResponse)
+postRoute.put('/update-post/:postId',
+    authentication,
+    setPostFolderId,
+    multerCloudinary({
+            customStorage: (req) => `${String(req.user?._id)}/posts/${req.folderId}`,
+            customTypes: MulterEnum.image,
+        }).array("attachments",5),
+        Validation(updatePostSchema),
+    PS.updatePost,GlobalSuccessResponse)
 
 postRoute.get(
-    "/my-posts",
+    "/posts",
     authentication,
     Validation(getMyPostsSchema),
-    PS.getMyPosts,
+    PS.getPosts,
     GlobalSuccessResponse,
 );
 
 postRoute.get(
-    "/user/:userId",
-    authentication,
-    Validation(getUserPostsSchema),
-    PS.getUserPosts,
-    GlobalSuccessResponse,
-);
-
-postRoute.get(
-    "/my-posts/:postId",
-    authentication,
-    Validation(getMyPostSchema),
-    PS.getMyPost,
-    GlobalSuccessResponse,
-);
-
-postRoute.get(
-    "/:postId",
+    "/post/:postId",
     authentication,
     Validation(getPostSchema),
     PS.getPost,

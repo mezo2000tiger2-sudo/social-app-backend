@@ -7,12 +7,13 @@ import { Types } from "mongoose";
 import cloudinary from "../../../common/utils/cloudinary.js";
 import notificationService from "../../services/notification.service.js";
 import { findPostById, findPostsByUser } from "./post.helper.js";
+import { AvailabilityEnum } from "../../../common/enum/user.enum.js";
 
 class PostService {
     private readonly _postRepo = new PostsRepository();
     private readonly _userRepo = new UserRepository();
 
-    createrPost = async (req: Request, res: Response, next: NextFunction) => {
+    createPost = async (req: Request, res: Response, next: NextFunction) => {
         const { content, tags, allowComment, availability } = req.body;
 
         let fcmTokens: string[] = [];
@@ -27,7 +28,8 @@ class PostService {
                 throw new AppError("some id tags not exist");
             }
             for (const user of users) {
-                if (user._id.toString() == req.user._id.toString()) throw new AppError("you can't tag your self");
+                if (user._id.toString() == req.user._id.toString())
+                    throw new AppError("you can't tag your self");
                 const tokens = await RedisService.getFCMs(user._id);
                 fcmTokens.push(...tokens);
                 mentions.push(user._id);
@@ -72,38 +74,105 @@ class PostService {
         res.locals.statusCode = 201;
         next();
     };
+    updatePost = async (req: Request, res: Response, next: NextFunction) => {
+        const {
+            content,
+            tags,
+            allowComment,
+            availability,
+            removeTags,
+            removeFiles,
+        } = req.body;
+        type FileType = { url: string; publicId: string };
+        const post = req.post;
+        if (removeFiles?.length) {
+            const validaeFiles = removeFiles((file: FileType) => {
+                return !post.attachments.includes(file);
+            });
+            if (validaeFiles.length)
+                throw new AppError("some files not exist on post", 400);
 
-    getMyPosts = async (req: Request, res: Response, next: NextFunction) => {
-        const posts = await findPostsByUser(req.user._id, req.query, false);
-
-        res.locals.data = posts;
-        res.locals.statusCode = 200;
-        next();
-    };
-
-    getUserPosts = async (req: Request, res: Response, next: NextFunction) => {
-        const { userId } = req.params;
-        if (typeof userId !== "string") {
-            throw new AppError("invalid user id", 400);
+            await Promise.all(
+                validaeFiles.map((file: FileType) =>
+                    cloudinary.uploader.destroy(file.publicId, {
+                        resource_type: "image",
+                    }),
+                ),
+            );
+            post.attachments = post.attachments.filter((key: FileType) => {
+                return !removeFiles.includes(key);
+            });
         }
-        const posts = await findPostsByUser(userId, req.query, true);
 
-        res.locals.data = posts;
-        res.locals.statusCode = 200;
-        next();
-    };
-
-    getMyPost = async (req: Request, res: Response, next: NextFunction) => {
-        const { postId } = req.params;
-        if (typeof postId !== "string") {
-            throw new AppError("invalid post id", 400);
+        if (req.files?.length) {
+            post.attachments.push(
+                ...(Array.isArray(req.files) ? req.files : []).map((file) => ({
+                    url: file.path,
+                    publicId: file.filename,
+                })),
+            );
         }
-        const post = await findPostById(postId, { ownerId: req.user._id });
-        if (!post) {
-            throw new AppError("post not found", 404);
+
+        const updatedTages = new Set(
+            (post.tags ?? []).map((tag) => tag.toString()),
+        );
+
+        removeTags?.forEach((tag: string) =>
+            updatedTages.delete(tag.toString()),
+        );
+        let fcmTokens: string[] = [];
+        if (tags?.length) {
+            const users = await this._userRepo.find({
+                filter: {
+                    _id: { $in: tags },
+                },
+            });
+            if (users.length !== tags.length) {
+                throw new AppError("some id tags not exist");
+            }
+            for (const user of users) {
+                if (user._id.toString() == req.user._id.toString())
+                    throw new AppError("you can't tag your self");
+                const tokens = await RedisService.getFCMs(user._id);
+                fcmTokens.push(...tokens);
+                updatedTages.add(user._id.toString());
+            }
+        }
+
+        post.tags=[...updatedTages].map((tag) => Types.ObjectId.createFromHexString(tag));
+        if(availability != undefined) post.availability=availability;
+        if(allowComment != undefined) post.allowComment=allowComment;
+        if(content != undefined) post.content=content;
+
+        await post.save();
+        if (fcmTokens?.length) {
+            await notificationService.sendNotifications({
+                tokens: fcmTokens,
+                data: {
+                    title: `${req.user.fName} taged you on post`,
+                    body: "you have new tag on post",
+                },
+            });
         }
 
         res.locals.data = post;
+        res.locals.statusCode = 200;
+        next();
+    };
+
+    getPosts = async (req: Request, res: Response, next: NextFunction) => {
+        // const posts = await findPostsByUser(req.user._id, req.query, false);
+        const posts = this._postRepo.find({
+            filter:{
+                $or:[
+                    {availability:AvailabilityEnum.public},
+                    {createdBy:req.user._id,availability:AvailabilityEnum.private},
+                    {tags:{$in:[req.user._id]}}
+                ]
+            }
+        })
+
+        res.locals.data = posts;
         res.locals.statusCode = 200;
         next();
     };
@@ -113,7 +182,16 @@ class PostService {
         if (typeof postId !== "string") {
             throw new AppError("invalid post id", 400);
         }
-        const post = await findPostById(postId, { onlyPublic: true });
+        const post = this._postRepo.findOne({
+            filter:{
+                _id:postId,
+                $or:[
+                    {availability:AvailabilityEnum.public},
+                    {createdBy:req.user._id,availability:AvailabilityEnum.private},
+                    {tags:{$in:[req.user._id]}}
+                ]
+            }
+        })
         if (!post) {
             throw new AppError("post not found", 404);
         }
@@ -122,6 +200,7 @@ class PostService {
         res.locals.statusCode = 200;
         next();
     };
+
 }
 
 export default new PostService();
