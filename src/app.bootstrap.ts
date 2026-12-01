@@ -20,6 +20,7 @@ import S3Service from "./DB/services/s3.service.js";
 import { pipeline } from "node:stream/promises";
 import notificationService from "./DB/services/notification.service.js";
 import postRoute from "./DB/modules/post/post.controller.js";
+import commentRoute from "./DB/modules/comment/comment.controller.js";
 
 const port = PORT;
 const app = express();
@@ -48,6 +49,7 @@ const bootstrap = async () => {
     app.use("/auth", authRoute);
     app.use("/users", userRoute);
     app.use("/posts", postRoute);
+    app.use("/comments", commentRoute)
 
     app.post(
         "/send-notification",

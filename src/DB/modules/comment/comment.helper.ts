@@ -1,0 +1,73 @@
+import type { NextFunction, Request, Response } from "express";
+import { type HydratedDocument, Types } from "mongoose";
+import { AllowEnum } from "../../../common/enum/user.enum.js";
+import { AppError } from "../../../common/utils/globalErrorHandling.js";
+import { IComment } from "../../models/comment.model.js";
+import commentModel from "../../models/comment.model.js";
+import { DBRepository } from "../../repositories/db.repository.js";
+import { PostsRepository } from "../../repositories/posts.repository.js";
+import { CommentRepository } from "../../repositories/comment.repository copy.js";
+
+declare global {
+    namespace Express {
+        interface Request {
+            comment: HydratedDocument<IComment>;
+        }
+    }
+}
+
+const commentRepo = new CommentRepository();
+const postRepo = new PostsRepository();
+
+export async function findCommentById(commentId: Types.ObjectId | string) {
+    return commentRepo.findOne({ filter: { _id: commentId } });
+}
+
+export async function findPostForComment(postId: string) {
+    const post = await postRepo.findById({ id: postId });
+    if (!post) throw new AppError("post not found", 404);
+    if (post.allowComment === AllowEnum.notAllow) {
+        throw new AppError("comments are disabled on this post", 403);
+    }
+    return post;
+}
+
+export async function setComment(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+) {
+    const { commentId } = req.params;
+    if (typeof commentId !== "string" || !Types.ObjectId.isValid(commentId)) {
+        throw new AppError("invalid comment id", 400);
+    }
+
+    const comment = await findCommentById(commentId);
+    if (!comment) throw new AppError("comment not found", 404);
+
+    req.comment = comment;
+    next();
+}
+
+export function assertCommentOwner(
+    comment: HydratedDocument<IComment>,
+    userId: Types.ObjectId,
+) {
+    if (!comment.createdBy.equals(userId)) {
+        throw new AppError("you are not allowed to update this comment", 403);
+    }
+}
+
+export async function assertCanDeleteComment(
+    comment: HydratedDocument<IComment>,
+    userId: Types.ObjectId,
+) {
+    const post = await postRepo.findById({ id: comment.postId.toString() });
+
+    const isCommentOwner = comment.createdBy.equals(userId);
+    const isPostOwner = !!post && post.createdBy.equals(userId);
+
+    if (!isCommentOwner && !isPostOwner) {
+        throw new AppError("you are not allowed to delete this comment", 403);
+    }
+}

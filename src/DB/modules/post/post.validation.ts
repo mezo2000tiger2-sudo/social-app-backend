@@ -107,3 +107,7 @@ export const getMyPostSchema = {
 export const getPostSchema = {
     params: z.strictObject(postIdParamSchema),
 };
+
+export const deletePostSchema = {
+    params: z.strictObject(postIdParamSchema),
+};

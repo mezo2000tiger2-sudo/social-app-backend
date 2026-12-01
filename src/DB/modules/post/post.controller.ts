@@ -8,6 +8,7 @@ import { setFolderId } from "../../../common/middleware/setFolderId.js";
 import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
 import {
     createPostSchema,
+    deletePostSchema,
     getMyPostSchema,
     getMyPostsSchema,
     getPostSchema,
@@ -50,6 +51,15 @@ postRoute.get(
     authentication,
     Validation(getPostSchema),
     PS.getPost,
+    GlobalSuccessResponse,
+);
+
+postRoute.delete(
+    "/delete-post/:postId",
+    authentication,
+    setPostFolderId,
+    Validation(deletePostSchema),
+    PS.deletePost,
     GlobalSuccessResponse,
 );
 

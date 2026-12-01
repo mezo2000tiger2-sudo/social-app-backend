@@ -161,7 +161,10 @@ class PostService {
     };
 
     getPosts = async (req: Request, res: Response, next: NextFunction) => {
-        // const posts = await findPostsByUser(req.user._id, req.query, false);
+        let { page=1, limit=10 } = req.query;
+        page= Number(page);
+        limit= Number(limit);
+        const skip=(page- 1) * limit
         const posts = this._postRepo.find({
             filter:{
                 $or:[
@@ -169,6 +172,10 @@ class PostService {
                     {createdBy:req.user._id,availability:AvailabilityEnum.private},
                     {tags:{$in:[req.user._id]}}
                 ]
+            },
+            options: {
+                skip,
+                limit:limit
             }
         })
 
@@ -197,6 +204,30 @@ class PostService {
         }
 
         res.locals.data = post;
+        res.locals.statusCode = 200;
+        next();
+    };
+
+    deletePost = async (req: Request, res: Response, next: NextFunction) => {
+        const post = req.post;
+
+        await Promise.all(
+            post.attachments.map((attachment) =>
+                cloudinary.uploader.destroy(attachment.publicId, {
+                    resource_type: "image",
+                }),
+            ),
+        );
+
+        const { deletedCount } = await this._postRepo.deleteOne({
+            filter: { _id: post._id },
+        });
+        if (!deletedCount) {
+            throw new AppError("failed to delete post", 500);
+        }
+
+        res.locals.data = post;
+        res.locals.message = "post deleted successfully";
         res.locals.statusCode = 200;
         next();
     };

@@ -9,7 +9,6 @@ import { AppError } from "../../../common/utils/globalErrorHandling.js";
 declare global {
     namespace Express {
         interface Request {
-            // the already saved post, passed from the middleware to the service
             post: HydratedDocument<IPost>;
         }
     }
