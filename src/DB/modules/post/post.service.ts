@@ -164,7 +164,13 @@ class PostService {
         let { page=1, limit=10 } = req.query;
         page= Number(page);
         limit= Number(limit);
+
+        if(page < 0) page = 1;
+        if(limit < 0) limit = 10;
+
+
         const skip=(page- 1) * limit
+        
         const posts = this._postRepo.find({
             filter:{
                 $or:[
