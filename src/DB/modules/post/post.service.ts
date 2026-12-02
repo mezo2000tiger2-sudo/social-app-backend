@@ -139,10 +139,12 @@ class PostService {
             }
         }
 
-        post.tags=[...updatedTages].map((tag) => Types.ObjectId.createFromHexString(tag));
-        if(availability != undefined) post.availability=availability;
-        if(allowComment != undefined) post.allowComment=allowComment;
-        if(content != undefined) post.content=content;
+        post.tags = [...updatedTages].map((tag) =>
+            Types.ObjectId.createFromHexString(tag),
+        );
+        if (availability != undefined) post.availability = availability;
+        if (allowComment != undefined) post.allowComment = allowComment;
+        if (content != undefined) post.content = content;
 
         await post.save();
         if (fcmTokens?.length) {
@@ -161,31 +163,28 @@ class PostService {
     };
 
     getPosts = async (req: Request, res: Response, next: NextFunction) => {
-        let { page=1, limit=10 } = req.query;
-        page= Number(page);
-        limit= Number(limit);
-
-        if(page < 0) page = 1;
-        if(limit < 0) limit = 10;
-
-
-        const skip=(page- 1) * limit
-        
-        const posts = this._postRepo.find({
-            filter:{
-                $or:[
-                    {availability:AvailabilityEnum.public},
-                    {createdBy:req.user._id,availability:AvailabilityEnum.private},
-                    {tags:{$in:[req.user._id]}}
-                ]
+        let { page = 1, limit = 10 } = req.query;
+        const { data, meta } = await this._postRepo.paginate({
+            page:
+                typeof page === "string" || typeof page === "number" ? page : 1,
+            limit:
+                typeof limit === "string" || typeof limit === "number"
+                    ? limit
+                    : 10,
+            search: {
+                $or: [
+                    { availability: AvailabilityEnum.public },
+                    {
+                        createdBy: req.user._id,
+                        availability: AvailabilityEnum.private,
+                    },
+                    { tags: { $in: [req.user._id] } },
+                ],
             },
-            options: {
-                skip,
-                limit:limit
-            }
-        })
+        });
 
-        res.locals.data = posts;
+        res.locals.data = { posts: data };
+        res.locals.meta = meta;
         res.locals.statusCode = 200;
         next();
     };
@@ -196,15 +195,18 @@ class PostService {
             throw new AppError("invalid post id", 400);
         }
         const post = this._postRepo.findOne({
-            filter:{
-                _id:postId,
-                $or:[
-                    {availability:AvailabilityEnum.public},
-                    {createdBy:req.user._id,availability:AvailabilityEnum.private},
-                    {tags:{$in:[req.user._id]}}
-                ]
-            }
-        })
+            filter: {
+                _id: postId,
+                $or: [
+                    { availability: AvailabilityEnum.public },
+                    {
+                        createdBy: req.user._id,
+                        availability: AvailabilityEnum.private,
+                    },
+                    { tags: { $in: [req.user._id] } },
+                ],
+            },
+        });
         if (!post) {
             throw new AppError("post not found", 404);
         }
@@ -237,7 +239,6 @@ class PostService {
         res.locals.statusCode = 200;
         next();
     };
-
 }
 
 export default new PostService();
