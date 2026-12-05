@@ -23,14 +23,6 @@ export async function findCommentById(commentId: Types.ObjectId | string) {
     return commentRepo.findOne({ filter: { _id: commentId } });
 }
 
-export async function findPostForComment(postId: string) {
-    const post = await postRepo.findById({ id: postId });
-    if (!post) throw new AppError("post not found", 404);
-    if (post.allowComment === AllowEnum.notAllow) {
-        throw new AppError("comments are disabled on this post", 403);
-    }
-    return post;
-}
 
 export async function setComment(
     req: Request,
@@ -46,6 +38,29 @@ export async function setComment(
     if (!comment) throw new AppError("comment not found", 404);
 
     req.comment = comment;
+    next();
+}
+
+export async function setCommentFolderId(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+) {
+    const { commentId } = req.params;
+    if (typeof commentId !== "string" || !Types.ObjectId.isValid(commentId)) {
+        throw new AppError("invalid comment id", 400);
+    }
+
+    const comment = await findCommentById(commentId);
+    if (!comment) throw new AppError("comment not found", 404);
+
+    assertCommentOwner(comment, req.user._id);
+
+    req.comment = comment;
+    req.folderId = comment.folderId
+        ? String(comment.folderId)
+        : comment._id.toString();
+
     next();
 }
 

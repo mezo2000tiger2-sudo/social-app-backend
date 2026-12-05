@@ -19,9 +19,20 @@ export const createCommentSchema = {
     params: z.strictObject({
         postId: generalRules.id,
     }),
-    body: z.strictObject({
-        content: z.string().min(1, "content is required").trim(),
-    }),
+    body: z
+        .strictObject({
+            content: z.string().min(1, "content is required").trim().optional(),
+            attachments: z.array(generalRules.file).optional(),
+        })
+        .superRefine((args, ctx) => {
+            if (!args.content && !args.attachments?.length) {
+                ctx.addIssue({
+                    code: "custom",
+                    message: "content or attachments are required",
+                    path: ["content"],
+                });
+            }
+        }),
 };
 
 export const getPostCommentsSchema = {
@@ -41,9 +52,28 @@ export const updateCommentSchema = {
     params: z.strictObject({
         commentId: generalRules.id,
     }),
-    body: z.strictObject({
-        content: z.string().min(1, "content is required").trim(),
-    }),
+    body: z
+        .strictObject({
+            content: z.string().min(1, "content is required").trim().optional(),
+            attachments: z.array(generalRules.file).optional(),
+            removeFiles: z.preprocess(
+                (value) => (typeof value === "string" ? [value] : value),
+                z.array(z.string()).optional(),
+            ),
+        })
+        .superRefine((args, ctx) => {
+            if (
+                !args.content &&
+                !args.attachments?.length &&
+                !args.removeFiles?.length
+            ) {
+                ctx.addIssue({
+                    code: "custom",
+                    message: "content, attachments or removeFiles are required",
+                    path: ["content"],
+                });
+            }
+        }),
 };
 
 export const deleteCommentSchema = {

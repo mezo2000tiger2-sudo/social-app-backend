@@ -5,7 +5,7 @@ export interface IComment {
     createdBy: Types.ObjectId;
     postId: Types.ObjectId;
     createdAt?: Date;
-    folderId?: Types.ObjectId;
+    folderId?: string;
     attachments: {
         url: string;
         publicId: string;
@@ -17,7 +17,9 @@ const commentSchema = new mongoose.Schema<IComment>(
     {
         content: {
             type: String,
-            required: [true, "content is required"],
+            required: function (this: IComment) {
+                return !this?.attachments?.length;
+            },
             trim: true,
             maxLength: [1000, "content must be at most 1000 characters"],
         },
@@ -25,20 +27,18 @@ const commentSchema = new mongoose.Schema<IComment>(
             type: Types.ObjectId,
             ref: "User",
             required: [true, "comment author is required"],
-            immutable: true,
         },
         attachments: [
             {
                 url: { type: String, required: true },
                 publicId: { type: String, required: true },
-               },
+            },
         ],
         folderId: { type: String, trim: true },
         postId: {
             type: Types.ObjectId,
             ref: "Post",
             required: [true, "post is required"],
-            immutable: true,
         },
     },
     {
