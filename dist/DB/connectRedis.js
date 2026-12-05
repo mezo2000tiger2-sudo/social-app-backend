@@ -6,7 +6,7 @@ const config_service_js_1 = require("../config/config.service.js");
 class RedisService {
     redis_client;
     encode = (value) => JSON.stringify(value);
-    decode = (raw) => (raw === null ? null : JSON.parse(raw));
+    decode = (raw) => raw === null ? null : JSON.parse(raw);
     constructor() {
         this.redis_client = (0, redis_1.createClient)({ url: config_service_js_1.REDIS_URI });
         this.handleEvents();
@@ -20,11 +20,11 @@ class RedisService {
         await this.redis_client.connect();
         console.log("Connected to Redis");
     };
-    setValue = async ({ key, value, ttl }) => {
+    setValue = async ({ key, value, ttl, }) => {
         const options = ttl ? { EX: ttl } : undefined;
         return this.redis_client.set(key, this.encode(value), options);
     };
-    updateValue = async ({ key, value, ttl }) => {
+    updateValue = async ({ key, value, ttl, }) => {
         const options = ttl
             ? { XX: true, EX: ttl }
             : { XX: true, KEEPTTL: true };
@@ -51,6 +51,24 @@ class RedisService {
     exists = async (key) => {
         return await this.redis_client.exists(key);
     };
+    key(userId) {
+        return `user:FCM:${userId}`;
+    }
+    async addFCM({ userId, FCMToken, }) {
+        return await this.redis_client.sAdd(this.key(userId), FCMToken);
+    }
+    async removeFCM({ userId, FCMToken, }) {
+        return await this.redis_client.sRem(this.key(userId), FCMToken);
+    }
+    async getFCMs(userId) {
+        return await this.redis_client.sMembers(this.key(userId));
+    }
+    async hasFCMs(userId) {
+        return await this.redis_client.sCard(this.key(userId));
+    }
+    async removeFCMUser(userId) {
+        return await this.redis_client.del(this.key(userId));
+    }
 }
 exports.RedisService = RedisService;
 exports.default = new RedisService();

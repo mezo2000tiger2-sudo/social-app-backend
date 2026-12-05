@@ -12,7 +12,7 @@ class DBRepository {
     findOne = async ({ filter, options = {}, }) => {
         return await this.model.findOne(filter, undefined, options);
     };
-    find = async ({ filter = {}, options = {} }) => {
+    find = async ({ filter = {}, options = {}, }) => {
         const { limit, skip, sort, lean, populate, select, session } = options;
         const query = this.model.find(filter);
         if (limit)
@@ -31,10 +31,28 @@ class DBRepository {
             query.session(session);
         return query.exec();
     };
-    countDocuments = async ({ filter = {}, options = {} }) => {
-        return await this.model.countDocuments(filter).setOptions(options).exec();
+    paginate = async ({ page = 1, limit = 10, populate, sort, search }) => {
+        page = Number(page) || 1;
+        limit = Number(limit) || 10;
+        if (page < 0)
+            page = 1;
+        if (limit < 0)
+            limit = 10;
+        const skip = (page - 1) * limit;
+        const [data, totalDoc] = await Promise.all([
+            await this.model.find({ ...(search ?? {}) }).skip(skip).limit(limit).populate((populate ?? [])).sort(sort),
+            this.model.countDocuments({ ...(search ?? {}) })
+        ]);
+        const totalPages = Math.ceil(totalDoc / limit);
+        return { data, meta: { totalDoc, totalPages, page, limit } };
     };
-    findOneAndUpdate = async ({ update, filter, options = {} }) => {
+    countDocuments = async ({ filter = {}, options = {}, }) => {
+        return await this.model
+            .countDocuments(filter)
+            .setOptions(options)
+            .exec();
+    };
+    findOneAndUpdate = async ({ update, filter, options = {}, }) => {
         return await this.model.findOneAndUpdate(filter, update, options);
     };
     findById = async ({ id, options = {}, }) => {
@@ -48,16 +66,20 @@ class DBRepository {
             query.session(session);
         return await query.exec();
     };
-    updateOne = async ({ filter, update, options = {} }) => {
+    updateOne = async ({ filter, update, options = {}, }) => {
         return await this.model.updateOne(filter, update, options);
     };
-    findByIdAndUpdate = async ({ id, update, options = {} }) => {
-        return await this.model.findByIdAndUpdate(id, update, { new: true, runValidators: true, ...options });
+    findByIdAndUpdate = async ({ id, update, options = {}, }) => {
+        return await this.model.findByIdAndUpdate(id, update, {
+            new: true,
+            runValidators: true,
+            ...options,
+        });
     };
-    deleteOne = async ({ filter, options = {} }) => {
+    deleteOne = async ({ filter, options = {}, }) => {
         return await this.model.deleteOne(filter).setOptions(options).exec();
     };
-    findOneAndDelete = async ({ filter, options = {} }) => {
+    findOneAndDelete = async ({ filter, options = {}, }) => {
         return await this.model.findOneAndDelete(filter, options);
     };
 }

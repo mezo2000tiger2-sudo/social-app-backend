@@ -6,8 +6,7 @@ import RedisService from "../../connectRedis.js";
 import { Types } from "mongoose";
 import cloudinary from "../../../common/utils/cloudinary.js";
 import notificationService from "../../services/notification.service.js";
-import { findPostById, findPostsByUser } from "./post.helper.js";
-import { AvailabilityEnum } from "../../../common/enum/user.enum.js";
+import { PostAvaliability } from "../../../common/utils/post.avaliability.js";
 
 class PostService {
     private readonly _postRepo = new PostsRepository();
@@ -152,7 +151,7 @@ class PostService {
                 tokens: fcmTokens,
                 data: {
                     title: `${req.user.fName} taged you on post`,
-                    body: "you have new tag on post",
+                    body: "you have new tag on an updated post",
                 },
             });
         }
@@ -172,14 +171,7 @@ class PostService {
                     ? limit
                     : 10,
             search: {
-                $or: [
-                    { availability: AvailabilityEnum.public },
-                    {
-                        createdBy: req.user._id,
-                        availability: AvailabilityEnum.private,
-                    },
-                    { tags: { $in: [req.user._id] } },
-                ],
+                $or: [...PostAvaliability(req)],
             },
         });
 
@@ -197,14 +189,7 @@ class PostService {
         const post = this._postRepo.findOne({
             filter: {
                 _id: postId,
-                $or: [
-                    { availability: AvailabilityEnum.public },
-                    {
-                        createdBy: req.user._id,
-                        availability: AvailabilityEnum.private,
-                    },
-                    { tags: { $in: [req.user._id] } },
-                ],
+                $or: [...PostAvaliability(req)],
             },
         });
         if (!post) {
@@ -239,6 +224,37 @@ class PostService {
         res.locals.statusCode = 200;
         next();
     };
-}
+    likePost = async (req: Request, res: Response, next: NextFunction) => {
+        const { postId } = req.params;
 
+        const post = await this._postRepo.findOne({
+            filter: {
+                _id: postId,
+            },
+        });
+        if(!post){
+            throw new AppError("post not found",404);
+        }
+        const isLike = post.likes?.some((id) => id.toString() === req.user._id.toString());
+
+        const updateQuery = isLike
+            ? { $pull: { likes: req.user._id } }
+            : { $addToSet: { likes: req.user._id } };
+        const postUpdated = await this._postRepo.findOneAndUpdate({
+            filter: {
+                _id: postId,
+                $or: [
+                    ...PostAvaliability(req)
+                ],
+                likes:{$in:[req.user._id]}
+
+            },
+            update: updateQuery,
+        });
+
+        res.locals.data = postUpdated;
+        res.locals.statusCode = 200;
+        next();
+    };
+}
 export default new PostService();

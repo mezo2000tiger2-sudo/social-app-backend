@@ -6,7 +6,7 @@ import { IComment } from "../../models/comment.model.js";
 import commentModel from "../../models/comment.model.js";
 import { DBRepository } from "../../repositories/db.repository.js";
 import { PostsRepository } from "../../repositories/posts.repository.js";
-import { CommentRepository } from "../../repositories/comment.repository copy.js";
+import { CommentRepository } from "../../repositories/comment.repository.js";
 
 declare global {
     namespace Express {

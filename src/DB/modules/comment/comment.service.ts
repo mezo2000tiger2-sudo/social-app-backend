@@ -7,7 +7,7 @@ import {
     assertCommentOwner,
     findPostForComment,
 } from "./comment.helper.js";
-import { CommentRepository } from "../../repositories/comment.repository copy.js";
+import { CommentRepository } from "../../repositories/comment.repository.js";
 
 class CommentService {
     private readonly _commentRepo = new CommentRepository();
@@ -29,23 +29,28 @@ class CommentService {
         next();
     };
 
-    getPostComments = async (req: Request, res: Response, next: NextFunction) => {
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 10;
+    getPostComments = async (
+        req: Request,
+        res: Response,
+        next: NextFunction,
+    ) => {
+        let { page = 1, limit = 10 } = req.query;
+
         const postId = Types.ObjectId.createFromHexString(
             String(req.params.postId),
         );
 
-        const comments = await this._commentRepo.find({
-            filter: { postId },
-            options: {
-                sort: { createdAt: -1 },
-                skip: (page - 1) * limit,
-                limit,
-                populate: {
-                    path: "createdBy",
-                    select: "fName lName profileImage",
-                },
+        const comments = await this._commentRepo.paginate({
+            search: { postId },
+            page:
+                typeof page === "string" || typeof page === "number" ? page : 1,
+            limit:
+                typeof limit === "string" || typeof limit === "number"
+                    ? limit
+                    : 10,
+            populate: {
+                path: "createdBy",
+                select: "fName lName profileImage",
             },
         });
 
@@ -54,7 +59,11 @@ class CommentService {
         next();
     };
 
-    getCommentById = async (req: Request, res: Response, next: NextFunction) => {
+    getCommentById = async (
+        req: Request,
+        res: Response,
+        next: NextFunction,
+    ) => {
         res.locals.data = req.comment;
         res.locals.statusCode = 200;
         next();

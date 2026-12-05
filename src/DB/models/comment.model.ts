@@ -5,6 +5,11 @@ export interface IComment {
     createdBy: Types.ObjectId;
     postId: Types.ObjectId;
     createdAt?: Date;
+    folderId?: Types.ObjectId;
+    attachments: {
+        url: string;
+        publicId: string;
+    }[];
     updatedAt?: Date;
 }
 
@@ -22,6 +27,13 @@ const commentSchema = new mongoose.Schema<IComment>(
             required: [true, "comment author is required"],
             immutable: true,
         },
+        attachments: [
+            {
+                url: { type: String, required: true },
+                publicId: { type: String, required: true },
+               },
+        ],
+        folderId: { type: String, trim: true },
         postId: {
             type: Types.ObjectId,
             ref: "Post",
@@ -40,6 +52,7 @@ commentSchema.index({ postId: 1, createdAt: -1 });
 commentSchema.index({ createdBy: 1, createdAt: -1 });
 
 const commentModel: mongoose.Model<IComment> =
-    mongoose.models.Comment || mongoose.model<IComment>("Comment", commentSchema);
+    mongoose.models.Comment ||
+    mongoose.model<IComment>("Comment", commentSchema);
 
 export default commentModel;

@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 export declare class RedisService {
     private redis_client;
     private encode;
@@ -5,12 +6,12 @@ export declare class RedisService {
     constructor();
     handleEvents: () => void;
     Connect_Redis: () => Promise<void>;
-    setValue: ({ key, value, ttl }: {
+    setValue: ({ key, value, ttl, }: {
         key: string;
         value: unknown;
         ttl?: number;
     }) => Promise<string | null>;
-    updateValue: ({ key, value, ttl }: {
+    updateValue: ({ key, value, ttl, }: {
         key: string;
         value: unknown;
         ttl?: number;
@@ -29,6 +30,18 @@ export declare class RedisService {
     keys: (key: string) => Promise<string[]>;
     incr: (key: string) => Promise<number>;
     exists: (key: string) => Promise<number>;
+    key(userId: Types.ObjectId): string;
+    addFCM({ userId, FCMToken, }: {
+        userId: Types.ObjectId;
+        FCMToken: string;
+    }): Promise<number>;
+    removeFCM({ userId, FCMToken, }: {
+        userId: Types.ObjectId;
+        FCMToken: string;
+    }): Promise<number>;
+    getFCMs(userId: Types.ObjectId): Promise<string[]>;
+    hasFCMs(userId: Types.ObjectId): Promise<number>;
+    removeFCMUser(userId: Types.ObjectId): Promise<number>;
 }
 declare const _default: RedisService;
 export default _default;

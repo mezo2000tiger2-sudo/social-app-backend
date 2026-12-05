@@ -18,6 +18,7 @@ const s3_service_js_1 = __importDefault(require("./DB/services/s3.service.js"));
 const promises_1 = require("node:stream/promises");
 const notification_service_js_1 = __importDefault(require("./DB/services/notification.service.js"));
 const post_controller_js_1 = __importDefault(require("./DB/modules/post/post.controller.js"));
+const comment_controller_js_1 = __importDefault(require("./DB/modules/comment/comment.controller.js"));
 const port = config_service_js_1.PORT;
 const app = (0, express_1.default)();
 const limiter = (0, express_rate_limit_1.default)({
@@ -39,6 +40,7 @@ const bootstrap = async () => {
     app.use("/auth", auth_controller_js_1.default);
     app.use("/users", user_controller_js_1.default);
     app.use("/posts", post_controller_js_1.default);
+    app.use("/comments", comment_controller_js_1.default);
     app.post("/send-notification", async (req, res, next) => {
         await notification_service_js_1.default.sendNotification({
             token: req.body.token,

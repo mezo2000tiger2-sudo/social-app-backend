@@ -6,6 +6,7 @@ const GlobalSuccessResponse = (req, res) => {
         success: true,
         message: res.locals.message ?? "Success",
         data: res.locals.data,
+        mata: res.locals.meta,
     });
 };
 exports.GlobalSuccessResponse = GlobalSuccessResponse;

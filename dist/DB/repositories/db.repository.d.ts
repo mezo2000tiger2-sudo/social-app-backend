@@ -1,4 +1,4 @@
-import { Model, MongooseUpdateQueryOptions, Types, UpdateQuery } from "mongoose";
+import { Model, MongooseUpdateQueryOptions, PopulateOptions, Types, UpdateQuery } from "mongoose";
 import { QueryFilter, QueryOptions } from "mongoose";
 export declare abstract class DBRepository<T> {
     readonly model: Model<T>;
@@ -12,17 +12,34 @@ export declare abstract class DBRepository<T> {
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>> | null>;
-    find: ({ filter, options }: {
+    find: ({ filter, options, }: {
         filter?: QueryFilter<T>;
         options?: QueryOptions<T>;
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>>[]>;
-    countDocuments: ({ filter, options }: {
+    paginate: ({ page, limit, populate, sort, search }: {
+        page?: number | string;
+        limit?: number | string;
+        populate?: PopulateOptions | (string | PopulateOptions)[];
+        sort?: string;
+        search?: QueryFilter<T>;
+    }) => Promise<{
+        data: import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
+            __v: number;
+        } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>>[];
+        meta: {
+            totalDoc: number;
+            totalPages: number;
+            page: number;
+            limit: number;
+        };
+    }>;
+    countDocuments: ({ filter, options, }: {
         filter?: QueryFilter<T>;
         options?: QueryOptions<T>;
     }) => Promise<number>;
-    findOneAndUpdate: ({ update, filter, options }: {
+    findOneAndUpdate: ({ update, filter, options, }: {
         update: UpdateQuery<T>;
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
@@ -35,23 +52,23 @@ export declare abstract class DBRepository<T> {
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>> | null>;
-    updateOne: ({ filter, update, options }: {
+    updateOne: ({ filter, update, options, }: {
         filter: QueryFilter<T>;
         update: UpdateQuery<T>;
         options?: MongooseUpdateQueryOptions;
     }) => Promise<import("mongoose").UpdateWriteOpResult>;
-    findByIdAndUpdate: ({ id, update, options }: {
+    findByIdAndUpdate: ({ id, update, options, }: {
         id: Types.ObjectId;
         update: UpdateQuery<T>;
         options?: MongooseUpdateQueryOptions;
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>> | null>;
-    deleteOne: ({ filter, options }: {
+    deleteOne: ({ filter, options, }: {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
     }) => Promise<import("mongodb").DeleteResult>;
-    findOneAndDelete: ({ filter, options }: {
+    findOneAndDelete: ({ filter, options, }: {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
