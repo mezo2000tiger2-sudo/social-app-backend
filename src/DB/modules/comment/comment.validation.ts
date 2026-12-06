@@ -18,6 +18,28 @@ const paginationSchema = {
 export const createCommentSchema = {
     params: z.strictObject({
         postId: generalRules.id,
+        commentId: generalRules.id.optional(),
+    }),
+    body: z
+        .strictObject({
+            content: z.string().min(1, "content is required").trim().optional(),
+            attachments: z.array(generalRules.file).optional(),
+        })
+        .superRefine((args, ctx) => {
+            if (!args.content && !args.attachments?.length) {
+                ctx.addIssue({
+                    code: "custom",
+                    message: "content or attachments are required",
+                    path: ["content"],
+                });
+            }
+        }),
+};
+
+export const createReplyCommentSchema = {
+    params: z.strictObject({
+        commentId: generalRules.id,
+        postId: generalRules.id,
     }),
     body: z
         .strictObject({

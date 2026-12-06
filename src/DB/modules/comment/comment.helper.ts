@@ -7,6 +7,7 @@ import commentModel from "../../models/comment.model.js";
 import { DBRepository } from "../../repositories/db.repository.js";
 import { PostsRepository } from "../../repositories/posts.repository.js";
 import { CommentRepository } from "../../repositories/comment.repository.js";
+import { PostAvaliability } from "../../../common/utils/post.avaliability.js";
 
 declare global {
     namespace Express {
@@ -22,7 +23,6 @@ const postRepo = new PostsRepository();
 export async function findCommentById(commentId: Types.ObjectId | string) {
     return commentRepo.findOne({ filter: { _id: commentId } });
 }
-
 
 export async function setComment(
     req: Request,
@@ -51,15 +51,25 @@ export async function setCommentFolderId(
         throw new AppError("invalid comment id", 400);
     }
 
-    const comment = await findCommentById(commentId);
+    const comment = await commentRepo.findOne({
+        filter: { _id: commentId },
+        options: {
+            populate: [
+                {
+                    path: "postId",
+                    match: {
+                        $or: [...PostAvaliability(req)],
+                        allowComment: AllowEnum.allow,
+                    },
+                },
+            ],
+        },
+    });
     if (!comment) throw new AppError("comment not found", 404);
-
-    assertCommentOwner(comment, req.user._id);
+    if (!comment.postId) throw new AppError("invalid postId", 404);
 
     req.comment = comment;
-    req.folderId = comment.folderId
-        ? String(comment.folderId)
-        : comment._id.toString();
+    req.folderId = String(comment.folderId);
 
     next();
 }

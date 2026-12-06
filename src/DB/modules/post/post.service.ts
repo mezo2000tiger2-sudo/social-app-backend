@@ -173,6 +173,7 @@ class PostService {
             search: {
                 $or: [...PostAvaliability(req)],
             },
+            sort: ({ createdAt: -1 } as unknown) as string,
         });
 
         res.locals.data = { posts: data };

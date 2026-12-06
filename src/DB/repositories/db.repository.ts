@@ -22,7 +22,18 @@ export abstract class DBRepository<T> {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
     }) => {
-        return await this.model.findOne(filter, undefined, options);
+        const { limit, skip, sort, lean, populate, select, session } = options;
+        const query = this.model.findOne(filter);
+
+        if (limit) query.limit(limit);
+        if (skip) query.skip(skip);
+        if (sort) query.sort(sort);
+        if (select) query.select(select);
+        if (lean) query.lean();
+        if (populate) query.populate(populate as PopulateOptions);
+        if (session) query.session(session);
+
+        return query.exec();
     };
 
     find = async ({

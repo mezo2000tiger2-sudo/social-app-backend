@@ -48,8 +48,16 @@ const PostScheme = new mongoose.Schema<IPost>(
     {
         timestamps: true,
         strictQuery: true,
+        toJSON: { virtuals: true },
+        toObject: { virtuals: true },
     },
 );
+
+PostScheme.virtual('Comments',{
+    ref:'Comment',
+    localField:'_id',
+    foreignField:'postId'
+})
 
 PostScheme.index({ createdBy: 1, createdAt: -1 });
 

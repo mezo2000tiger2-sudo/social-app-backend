@@ -45,6 +45,7 @@ class CommentService {
                 allowComment:AllowEnum.allow
             }
         })
+        if(!post) throw new AppError("post not found or you don't have access to it",404)
 
         let comment;
         try {
@@ -66,6 +67,46 @@ class CommentService {
         }
 
         res.locals.data = comment;
+        res.locals.statusCode = 201;
+        next();
+    };
+
+
+    createReplyComment = async (req: Request, res: Response, next: NextFunction) => {
+        const { content } = req.body;
+        const { folderId, comment } = req;
+        const postId = String(comment.postId);
+        const commentId = String(req.params.commentId);
+
+
+        const files = Array.isArray(req.files) ? req.files : [];
+        const attachments = files.map((file) => ({
+            url: file.path,
+            publicId: file.filename,
+        }));
+
+
+        let replyComment;
+        try {
+            [replyComment] = await this._commentRepo.create({
+                content,
+                postId: Types.ObjectId.createFromHexString(postId),
+                commentId: Types.ObjectId.createFromHexString(commentId), 
+                createdBy: req.user._id,
+                folderId: folderId,
+                attachments,
+            });
+        } catch (error) {
+            await this._destroyUploadedFiles(files);
+            throw error;
+        }
+
+        if (!replyComment) {
+            await this._destroyUploadedFiles(files);
+            throw new AppError("failed to create reply comment", 500);
+        }
+
+        res.locals.data = replyComment;
         res.locals.statusCode = 201;
         next();
     };
@@ -93,6 +134,45 @@ class CommentService {
                 path: "createdBy",
                 select: "fName lName profileImage",
             },
+        });
+
+        res.locals.data = comments;
+        res.locals.statusCode = 200;
+        next();
+    };
+    getCommentsReplies = async (
+        req: Request,
+        res: Response,
+        next: NextFunction,
+    ) => {
+        let { page = 1, limit = 10 } = req.query;
+
+        const postId = Types.ObjectId.createFromHexString(
+            String(req.params.postId),
+        );
+
+        const comments = await this._commentRepo.paginate({
+            search: { postId, commentId: { $exists: false } },
+            page:
+                typeof page === "string" || typeof page === "number" ? page : 1,
+            limit:
+                typeof limit === "string" || typeof limit === "number"
+                    ? limit
+                    : 10,
+            sort: "-createdAt",
+            populate: [
+                {
+                    path: "createdBy",
+                    select: "fName lName profileImage",
+                },
+                {
+                    path: "replies",
+                    populate: {
+                        path: "createdBy",
+                        select: "fName lName profileImage",
+                    },
+                },
+            ],
         });
 
         res.locals.data = comments;

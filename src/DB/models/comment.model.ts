@@ -4,6 +4,7 @@ export interface IComment {
     content: string;
     createdBy: Types.ObjectId;
     postId: Types.ObjectId;
+    commentId: Types.ObjectId;
     createdAt?: Date;
     folderId?: string;
     attachments: {
@@ -11,6 +12,7 @@ export interface IComment {
         publicId: string;
     }[];
     updatedAt?: Date;
+
 }
 
 const commentSchema = new mongoose.Schema<IComment>(
@@ -40,16 +42,28 @@ const commentSchema = new mongoose.Schema<IComment>(
             ref: "Post",
             required: [true, "post is required"],
         },
+        commentId: {
+            type: Types.ObjectId,
+            ref: "Comment",
+        },
     },
     {
         timestamps: true,
         strict: "throw",
         strictQuery: "throw",
+        toJSON: { virtuals: true },
+        toObject: { virtuals: true },
     },
 );
 
+commentSchema.virtual('replies',{
+    ref:'Comment',
+    localField:'_id',
+    foreignField:'commentId'
+})
 commentSchema.index({ postId: 1, createdAt: -1 });
 commentSchema.index({ createdBy: 1, createdAt: -1 });
+commentSchema.index({ postId: 1});
 
 const commentModel: mongoose.Model<IComment> =
     mongoose.models.Comment ||

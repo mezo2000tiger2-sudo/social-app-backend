@@ -9,6 +9,7 @@ import CS from "./comment.service.js";
 import { setComment, setCommentFolderId } from "./comment.helper.js";
 import {
     createCommentSchema,
+    createReplyCommentSchema,
     deleteCommentSchema,
     getCommentSchema,
     getPostCommentsSchema,
@@ -29,6 +30,15 @@ commentRoute.post(
     commentUploads.array("attachments", 5),
     Validation(createCommentSchema),
     CS.createComment,
+    GlobalSuccessResponse,
+);
+commentRoute.post(
+    "/:commentId/reply/",
+    authentication,
+    setCommentFolderId,
+    commentUploads.array("attachments", 5),
+    Validation(createReplyCommentSchema),
+    CS.createReplyComment,
     GlobalSuccessResponse,
 );
 
