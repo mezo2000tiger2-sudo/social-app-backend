@@ -23,7 +23,7 @@ export const createCommentSchema = {
     }),
     body: z
         .strictObject({
-            content: z.string().min(1, "content is required").trim().optional(),
+            content: z.string().min(1, "content is required").trim().max(1000, "content must be at most 1000 characters").optional(),
             attachments: z.array(generalRules.file).optional(),
             onModel:z.enum([OnModelEnum.Post, OnModelEnum.Comment])
         })
@@ -55,16 +55,18 @@ export const getCommentsRepliesSchema = {
 export const getCommentSchema = {
     params: z.strictObject({
         commentId: generalRules.id,
+        postId: generalRules.id.optional(),
     }),
 };
 
 export const updateCommentSchema = {
     params: z.strictObject({
         commentId: generalRules.id,
+        postId: generalRules.id.optional(),
     }),
     body: z
         .strictObject({
-            content: z.string().min(1, "content is required").trim().optional(),
+            content: z.string().min(1, "content is required").trim().max(1000, "content must be at most 1000 characters").optional(),
             attachments: z.array(generalRules.file).optional(),
             removeFiles: z.preprocess(
                 (value) => (typeof value === "string" ? [value] : value),
@@ -89,5 +91,6 @@ export const updateCommentSchema = {
 export const deleteCommentSchema = {
     params: z.strictObject({
         commentId: generalRules.id,
+        postId: generalRules.id.optional(),
     }),
 };

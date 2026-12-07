@@ -161,6 +161,15 @@ export abstract class DBRepository<T> {
     }) => {
         return await this.model.deleteOne(filter).setOptions(options).exec();
     };
+    deleteMany = async ({
+        filter,
+        options = {},
+    }: {
+        filter: QueryFilter<T>;
+        options?: QueryOptions<T>;
+    }) => {
+        return await this.model.deleteMany(filter).setOptions(options).exec();
+    };
 
     findOneAndDelete = async ({
         filter,

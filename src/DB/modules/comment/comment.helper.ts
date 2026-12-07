@@ -1,13 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import { type HydratedDocument, Types } from "mongoose";
-import { AllowEnum, OnModelEnum } from "../../../common/enum/user.enum.js";
+import { OnModelEnum } from "../../../common/enum/user.enum.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
 import { IComment } from "../../models/comment.model.js";
-import commentModel from "../../models/comment.model.js";
-import { DBRepository } from "../../repositories/db.repository.js";
 import { PostsRepository } from "../../repositories/posts.repository.js";
 import { CommentRepository } from "../../repositories/comment.repository.js";
-import { PostAvaliability } from "../../../common/utils/post.avaliability.js";
 
 declare global {
     namespace Express {
@@ -51,24 +48,11 @@ export async function setCommentFolderId(
         throw new AppError("invalid comment id", 400);
     }
 
-    const comment = await commentRepo.findOne({
-        filter: { _id: commentId },
-        options: {
-            populate: [
-                {
-                    path: "postId",
-                    match: {
-                        $or: [...PostAvaliability(req)],
-                        allowComment: AllowEnum.allow,
-                    },
-                },
-            ],
-        },
-    });
+    const comment = await commentRepo.findOne({ filter: { _id: commentId } });
     if (!comment) throw new AppError("comment not found", 404);
 
     req.comment = comment;
-    req.folderId = String(comment.folderId);
+    req.folderId = comment.folderId || comment._id.toString();
 
     next();
 }
@@ -94,6 +78,16 @@ export async function assertCanDeleteComment(
             id: comment.refId.toString(),
         });
         isPostOwner = !!post && post.createdBy.equals(userId);
+    } else if (comment.onModel === OnModelEnum.Comment) {
+        const parentComment = await commentRepo.findOne({
+            filter: { _id: comment.refId },
+        });
+        if (parentComment?.onModel === OnModelEnum.Post) {
+            const post = await postRepo.findById({
+                id: parentComment.refId.toString(),
+            });
+            isPostOwner = !!post && post.createdBy.equals(userId);
+        }
     }
 
     if (!isCommentOwner && !isPostOwner) {

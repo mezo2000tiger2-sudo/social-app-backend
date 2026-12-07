@@ -1,5 +1,5 @@
 import mongoose, { Types } from "mongoose";
-import { AllowEnum, AvailabilityEnum } from "../../common/enum/user.enum.js";
+import { AllowEnum, AvailabilityEnum, OnModelEnum } from "../../common/enum/user.enum.js";
 
 export interface IPost {
     content: string;
@@ -56,7 +56,8 @@ const PostScheme = new mongoose.Schema<IPost>(
 PostScheme.virtual('Comments',{
     ref:'Comment',
     localField:'_id',
-    foreignField:'postId'
+    foreignField:'refId',
+    match: { onModel: OnModelEnum.Post },
 })
 
 PostScheme.index({ createdBy: 1, createdAt: -1 });

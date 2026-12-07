@@ -21,9 +21,17 @@ class CommentService {
     private readonly _postRepo = new PostsRepository(); 
 
     private _destroyUploadedFiles = async (files: Express.Multer.File[]) => {
+        await this._destroyPublicIds(
+            files
+                .map((file) => file.filename)
+                .filter((publicId): publicId is string => Boolean(publicId)),
+        );
+    };
+
+    private _destroyPublicIds = async (publicIds: string[]) => {
         await Promise.all(
-            files.map((file) =>
-                cloudinary.uploader.destroy(file.filename, {
+            publicIds.map((publicId) =>
+                cloudinary.uploader.destroy(publicId, {
                     resource_type: "image",
                 }),
             ),
@@ -80,6 +88,10 @@ class CommentService {
             }
             doc = post
         }
+        else{
+            await this._destroyUploadedFiles(files)
+            throw new AppError("invalid onModel or commentId",400)
+        }
 
 
 
@@ -129,7 +141,7 @@ class CommentService {
         );
 
         const comments = await this._commentRepo.paginate({
-            search: { postId, commentId: { $exists: false } },
+            search: { refId: postId, onModel: OnModelEnum.Post },
             page:
                 typeof page === "string" || typeof page === "number" ? page : 1,
             limit:
@@ -158,7 +170,7 @@ class CommentService {
         );
 
         const comments = await this._commentRepo.paginate({
-            search: { postId, commentId: { $exists: false } },
+            search: { refId: postId, onModel: OnModelEnum.Post },
             page:
                 typeof page === "string" || typeof page === "number" ? page : 1,
             limit:
@@ -198,78 +210,80 @@ class CommentService {
 
     updateComment = async (req: Request, res: Response, next: NextFunction) => {
         const comment = req.comment;
-        assertCommentOwner(comment, req.user._id);
-
-        const { content, removeFiles } = req.body;
         const files = Array.isArray(req.files) ? req.files : [];
-        const newAttachments = files.map((file) => ({
-            url: file.path,
-            publicId: file.filename,
-        }));
-
-        const filesToRemove: string[] = [];
-        if (removeFiles?.length) {
-            const unknownFiles = removeFiles.filter(
-                (publicId: string) =>
-                    !comment.attachments.some(
-                        (attachment) => attachment.publicId === publicId,
-                    ),
-            );
-            if (unknownFiles.length) {
-                await this._destroyUploadedFiles(files);
-                throw new AppError("some files not exist on comment", 400);
-            }
-            filesToRemove.push(...removeFiles);
-        }
-
-        const totalAttachments =
-            comment.attachments.length - filesToRemove.length + newAttachments.length;
-        if (totalAttachments > MAX_COMMENT_ATTACHMENTS) {
-            await this._destroyUploadedFiles(files);
-            throw new AppError("comment can have at most 5 attachments", 400);
-        }
-
-        if (filesToRemove.length) {
-            await Promise.all(
-                filesToRemove.map((publicId) =>
-                    cloudinary.uploader.destroy(publicId, {
-                        resource_type: "image",
-                    }),
-                ),
-            );
-            comment.attachments = comment.attachments.filter(
-                (attachment) => !filesToRemove.includes(attachment.publicId),
-            );
-        }
-
-        if (newAttachments.length) {
-            comment.attachments.push(...newAttachments);
-        }
-
-        if (content !== undefined) comment.content = content;
+        let saved = false;
 
         try {
+            assertCommentOwner(comment, req.user._id);
+
+            const { content, removeFiles } = req.body;
+            const newAttachments = files.map((file) => ({
+                url: file.path,
+                publicId: file.filename,
+            }));
+            const requestedRemovals: string[] = Array.isArray(removeFiles)
+                ? removeFiles.filter((id): id is string => typeof id === "string")
+                : [];
+            const filesToRemove = [...new Set(requestedRemovals)];
+
+            if (filesToRemove.some((publicId) =>
+                !comment.attachments.some((a) => a.publicId === publicId),
+            )) {
+                throw new AppError("some files not exist on comment", 400);
+            }
+
+            const nextAttachments = [
+                ...comment.attachments.filter((a) => !filesToRemove.includes(a.publicId)),
+                ...newAttachments,
+            ];
+            if (nextAttachments.length > MAX_COMMENT_ATTACHMENTS) {
+                throw new AppError("comment can have at most 5 attachments", 400);
+            }
+
+            const nextContent = content === undefined ? comment.content : content;
+            if (!nextContent?.trim() && nextAttachments.length === 0) {
+                throw new AppError("content or at least one attachment is required", 400);
+            }
+
+            comment.attachments = nextAttachments;
+            if (content !== undefined) comment.content = content;
+
             await comment.save();
+            saved = true;
+            if (filesToRemove.length) await this._destroyPublicIds(filesToRemove);
+
+            res.locals.data = comment;
+            res.locals.statusCode = 200;
+            next();
         } catch (error) {
-            if (newAttachments.length) await this._destroyUploadedFiles(files);
+            if (!saved && files.length) await this._destroyUploadedFiles(files);
             throw error;
         }
-
-        res.locals.data = comment;
-        res.locals.statusCode = 200;
-        next();
     };
 
     deleteComment = async (req: Request, res: Response, next: NextFunction) => {
         const comment = req.comment;
         await assertCanDeleteComment(comment, req.user._id);
 
+        const replies = await this._commentRepo.find({
+            filter: { refId: comment._id, onModel: OnModelEnum.Comment },
+        });
+        const publicIdsToDestroy = [
+            ...comment.attachments,
+            ...replies.flatMap((reply) => reply.attachments),
+        ].map((attachment) => attachment.publicId);
+
         const { deletedCount } = await this._commentRepo.deleteOne({
             filter: { _id: comment._id },
         });
-        if (!deletedCount) {
-            throw new AppError("failed to delete comment", 500);
+        if (!deletedCount) throw new AppError("failed to delete comment", 500);
+
+        if (replies.length) {
+            await this._commentRepo.deleteMany({
+                filter: { refId: comment._id, onModel: OnModelEnum.Comment },
+            });
         }
+        if (publicIdsToDestroy.length) await this._destroyPublicIds(publicIdsToDestroy);
 
         res.locals.data = comment;
         res.locals.message = "comment deleted successfully";
