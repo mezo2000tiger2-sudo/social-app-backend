@@ -19,6 +19,8 @@ const promises_1 = require("node:stream/promises");
 const notification_service_js_1 = __importDefault(require("./DB/services/notification.service.js"));
 const post_controller_js_1 = __importDefault(require("./DB/modules/post/post.controller.js"));
 const comment_controller_js_1 = __importDefault(require("./DB/modules/comment/comment.controller.js"));
+const express_2 = require("graphql-http/lib/use/express");
+const graphql_1 = require("graphql");
 const port = config_service_js_1.PORT;
 const app = (0, express_1.default)();
 const limiter = (0, express_rate_limit_1.default)({
@@ -94,6 +96,50 @@ const bootstrap = async () => {
         res.locals.statusCode = 200;
         next();
     }, successResponse_js_1.GlobalSuccessResponse);
+    const users = [
+        { id: 1, name: "ahmed", age: "20", gender: "male" },
+        { id: 2, name: "ali", age: "22", gender: "male" },
+        { id: 3, name: "mohamed", age: "25", gender: "male" },
+    ];
+    const schema = new graphql_1.GraphQLSchema({
+        query: new graphql_1.GraphQLObjectType({
+            name: "query",
+            fields: {
+                getUser: {
+                    type: new graphql_1.GraphQLObjectType({
+                        name: "getUser",
+                        fields: {
+                            id: { type: graphql_1.GraphQLInt },
+                            name: { type: graphql_1.GraphQLString },
+                            age: { type: graphql_1.GraphQLString },
+                            gender: { type: graphql_1.GraphQLString },
+                        },
+                    }),
+                    args: {
+                        id: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLInt) }
+                    },
+                    resolve: (parent, args) => {
+                        return users.find(user => user.id === args.id);
+                    },
+                },
+                getUsers: {
+                    type: new graphql_1.GraphQLList(new graphql_1.GraphQLObjectType({
+                        name: "getUsers",
+                        fields: {
+                            id: { type: graphql_1.GraphQLInt },
+                            name: { type: graphql_1.GraphQLString },
+                            age: { type: graphql_1.GraphQLString },
+                            gender: { type: graphql_1.GraphQLString },
+                        },
+                    })),
+                    resolve: (parent, args) => {
+                        return users;
+                    },
+                },
+            },
+        }),
+    });
+    app.use("/graphql", (0, express_2.createHandler)({ schema }));
     app.use("{/*demo}", (req, res) => {
         throw new globalErrorHandling_js_1.AppError(`the endpoint ${req.originalUrl} and the method ${req.method} are not found`, 404);
     });

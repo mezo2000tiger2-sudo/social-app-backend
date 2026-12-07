@@ -21,6 +21,15 @@ import { pipeline } from "node:stream/promises";
 import notificationService from "./DB/services/notification.service.js";
 import postRoute from "./DB/modules/post/post.controller.js";
 import commentRoute from "./DB/modules/comment/comment.controller.js";
+import { createHandler } from "graphql-http/lib/use/express";
+import {
+    GraphQLInt,
+    GraphQLList,
+    GraphQLNonNull,
+    GraphQLObjectType,
+    GraphQLSchema,
+    GraphQLString,
+} from "graphql";
 
 const port = PORT;
 const app = express();
@@ -49,11 +58,11 @@ const bootstrap = async () => {
     app.use("/auth", authRoute);
     app.use("/users", userRoute);
     app.use("/posts", postRoute);
-    app.use("/comments", commentRoute)
+    app.use("/comments", commentRoute);
 
     app.post(
         "/send-notification",
-        async(req: Request, res: Response, next: NextFunction) => {
+        async (req: Request, res: Response, next: NextFunction) => {
             await notificationService.sendNotification({
                 token: req.body.token,
                 data: {
@@ -131,6 +140,53 @@ const bootstrap = async () => {
         },
         GlobalSuccessResponse,
     );
+
+    const users=[
+        {id:1,name:"ahmed",age:"20",gender:"male"},
+        {id:2,name:"ali",age:"22",gender:"male"},
+        {id:3,name:"mohamed",age:"25",gender:"male"},
+    ]
+
+    const schema = new GraphQLSchema({
+        query: new GraphQLObjectType({
+            name: "query",
+            fields: {
+                getUser: {
+                    type:new GraphQLObjectType({
+                        name: "getUser",
+                        fields: {
+                            id: { type: GraphQLInt },
+                            name: { type: GraphQLString },
+                            age: { type: GraphQLString },
+                            gender: { type: GraphQLString },
+                        },
+                    }),
+                    args:{
+                        id:{type:new GraphQLNonNull(GraphQLInt)}
+                    },
+                    resolve: (parent, args) => {
+                        return users.find(user=>user.id===args.id)
+                    },
+                },
+                getUsers: {
+                    type:new GraphQLList(new GraphQLObjectType({
+                        name: "getUsers",
+                        fields: {
+                            id: { type: GraphQLInt },
+                            name: { type: GraphQLString },
+                            age: { type: GraphQLString },
+                            gender: { type: GraphQLString },
+                        },
+                    })),
+                    resolve: (parent, args) => {
+                        return users
+                    },
+                },
+            },
+        }),
+    });
+    app.use("/graphql", createHandler({ schema }));
+
     app.use("{/*demo}", (req, res) => {
         throw new AppError(
             `the endpoint ${req.originalUrl} and the method ${req.method} are not found`,

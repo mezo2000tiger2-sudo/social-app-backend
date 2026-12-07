@@ -18,3 +18,8 @@ export enum AllowEnum{
     allow='allow',
     notAllow='notAllow',
 }
+
+export enum OnModelEnum{
+    Post='Post',
+    Comment='Comment',
+}

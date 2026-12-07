@@ -1,10 +1,11 @@
 import mongoose, { Types } from "mongoose";
+import { OnModelEnum } from "../../common/enum/user.enum.js";
 
 export interface IComment {
     content: string;
     createdBy: Types.ObjectId;
-    postId: Types.ObjectId;
-    commentId: Types.ObjectId;
+    refId: Types.ObjectId;
+    onModel: OnModelEnum;
     createdAt?: Date;
     folderId?: string;
     attachments: {
@@ -37,14 +38,15 @@ const commentSchema = new mongoose.Schema<IComment>(
             },
         ],
         folderId: { type: String, trim: true },
-        postId: {
+        refId: {
             type: Types.ObjectId,
-            ref: "Post",
-            required: [true, "post is required"],
+            refPath: "onModel",
+            required: [true, "reference is required"],
         },
-        commentId: {
-            type: Types.ObjectId,
-            ref: "Comment",
+        onModel: {
+            type: String,
+            enum: Object.values(OnModelEnum),
+            required: [true, "onModel is required"],
         },
     },
     {
@@ -59,11 +61,12 @@ const commentSchema = new mongoose.Schema<IComment>(
 commentSchema.virtual('replies',{
     ref:'Comment',
     localField:'_id',
-    foreignField:'commentId'
+    foreignField:'refId',
+    match: { onModel: OnModelEnum.Comment },
 })
-commentSchema.index({ postId: 1, createdAt: -1 });
+commentSchema.index({ refId: 1, createdAt: -1 });
 commentSchema.index({ createdBy: 1, createdAt: -1 });
-commentSchema.index({ postId: 1});
+commentSchema.index({ refId: 1});
 
 const commentModel: mongoose.Model<IComment> =
     mongoose.models.Comment ||

@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { generalRules } from "../../../common/utils/generalRules.js";
+import { OnModelEnum } from "../../../common/enum/user.enum.js";
 
 const paginationSchema = {
     page: z.coerce
@@ -24,27 +25,7 @@ export const createCommentSchema = {
         .strictObject({
             content: z.string().min(1, "content is required").trim().optional(),
             attachments: z.array(generalRules.file).optional(),
-        })
-        .superRefine((args, ctx) => {
-            if (!args.content && !args.attachments?.length) {
-                ctx.addIssue({
-                    code: "custom",
-                    message: "content or attachments are required",
-                    path: ["content"],
-                });
-            }
-        }),
-};
-
-export const createReplyCommentSchema = {
-    params: z.strictObject({
-        commentId: generalRules.id,
-        postId: generalRules.id,
-    }),
-    body: z
-        .strictObject({
-            content: z.string().min(1, "content is required").trim().optional(),
-            attachments: z.array(generalRules.file).optional(),
+            onModel:z.enum([OnModelEnum.Post, OnModelEnum.Comment])
         })
         .superRefine((args, ctx) => {
             if (!args.content && !args.attachments?.length) {
@@ -58,6 +39,13 @@ export const createReplyCommentSchema = {
 };
 
 export const getPostCommentsSchema = {
+    params: z.strictObject({
+        postId: generalRules.id,
+    }),
+    query: z.strictObject(paginationSchema),
+};
+
+export const getCommentsRepliesSchema = {
     params: z.strictObject({
         postId: generalRules.id,
     }),

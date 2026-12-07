@@ -1,5 +1,5 @@
 import { type NextFunction, type Request, type Response } from "express";
-import { Types } from "mongoose";
+import { HydratedDocument, Types } from "mongoose";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
 import cloudinary from "../../../common/utils/cloudinary.js";
 
@@ -10,7 +10,9 @@ import {
 import { CommentRepository } from "../../repositories/comment.repository.js";
 import { PostsRepository } from "../../repositories/posts.repository.js";
 import { PostAvaliability } from "../../../common/utils/post.avaliability.js";
-import { AllowEnum } from "../../../common/enum/user.enum.js";
+import { AllowEnum, OnModelEnum } from "../../../common/enum/user.enum.js";
+import { IComment } from "../../models/comment.model.js";
+import { IPost } from "../../models/post.model.js";
 
 const MAX_COMMENT_ATTACHMENTS = 5;
 
@@ -29,29 +31,71 @@ class CommentService {
     };
 
     createComment = async (req: Request, res: Response, next: NextFunction) => {
-        const { content } = req.body;
+        const { content,onModel } = req.body;
         const { folderId } = req;
-        const postId = String(req.params.postId);
+        const {postId , commentId} = req.params as {postId:string,commentId?:string};
         const files = Array.isArray(req.files) ? req.files : [];
         const attachments = files.map((file) => ({
             url: file.path,
             publicId: file.filename,
         }));
 
-        const post =await this._postRepo.findOne({
-            filter:{
-                _id:new Types.ObjectId(postId),
-                $or:[...PostAvaliability(req)],
-                allowComment:AllowEnum.allow
+        let doc:HydratedDocument<IComment | IPost> | null = null;
+        if(onModel === OnModelEnum.Comment && commentId){
+            const comment = await this._commentRepo.findOne({
+                filter:{
+                    _id: new Types.ObjectId(commentId),
+                    refId: new Types.ObjectId(postId),
+                },
+                options:{
+                    populate:[
+                        {
+                            path:"refId",
+                            match:{
+                            _id: new Types.ObjectId(postId),
+                            $or:[...PostAvaliability(req)],
+                            allowComment:AllowEnum.allow
+                            }
+                        }
+                    ]
+                }
+            })
+            if(!comment?.refId) {
+                await this._destroyUploadedFiles(files)
+                throw new AppError("comment not found or you don't have access to it",404)
             }
-        })
-        if(!post) throw new AppError("post not found or you don't have access to it",404)
+            doc = comment
+        }
+        else if(onModel === OnModelEnum.Post && !commentId){
+            const post = await this._postRepo.findOne({
+                filter:{
+                    _id: new Types.ObjectId(postId),
+                    $or:[...PostAvaliability(req)],
+                    allowComment:AllowEnum.allow
+                }
+            })
+            if(!post) {
+                await this._destroyUploadedFiles(files)
+                throw new AppError("post not found or you don't have access to it",404)
+            }
+            doc = post
+        }
+
+
+
+
+
+        if (!doc) {
+            await this._destroyUploadedFiles(files);
+            throw new AppError("invalid comment target", 400);
+        }
 
         let comment;
         try {
             [comment] = await this._commentRepo.create({
                 content,
-                postId: Types.ObjectId.createFromHexString(postId),
+                refId: doc._id,
+                onModel,
                 createdBy: req.user._id,
                 folderId: folderId,
                 attachments,
@@ -72,44 +116,6 @@ class CommentService {
     };
 
 
-    createReplyComment = async (req: Request, res: Response, next: NextFunction) => {
-        const { content } = req.body;
-        const { folderId, comment } = req;
-        const postId = String(comment.postId);
-        const commentId = String(req.params.commentId);
-
-
-        const files = Array.isArray(req.files) ? req.files : [];
-        const attachments = files.map((file) => ({
-            url: file.path,
-            publicId: file.filename,
-        }));
-
-
-        let replyComment;
-        try {
-            [replyComment] = await this._commentRepo.create({
-                content,
-                postId: Types.ObjectId.createFromHexString(postId),
-                commentId: Types.ObjectId.createFromHexString(commentId), 
-                createdBy: req.user._id,
-                folderId: folderId,
-                attachments,
-            });
-        } catch (error) {
-            await this._destroyUploadedFiles(files);
-            throw error;
-        }
-
-        if (!replyComment) {
-            await this._destroyUploadedFiles(files);
-            throw new AppError("failed to create reply comment", 500);
-        }
-
-        res.locals.data = replyComment;
-        res.locals.statusCode = 201;
-        next();
-    };
 
     getPostComments = async (
         req: Request,
@@ -123,7 +129,7 @@ class CommentService {
         );
 
         const comments = await this._commentRepo.paginate({
-            search: { postId },
+            search: { postId, commentId: { $exists: false } },
             page:
                 typeof page === "string" || typeof page === "number" ? page : 1,
             limit:

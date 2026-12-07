@@ -10,7 +10,23 @@ class DBRepository {
         return await this.model.create([data]);
     };
     findOne = async ({ filter, options = {}, }) => {
-        return await this.model.findOne(filter, undefined, options);
+        const { limit, skip, sort, lean, populate, select, session } = options;
+        const query = this.model.findOne(filter);
+        if (limit)
+            query.limit(limit);
+        if (skip)
+            query.skip(skip);
+        if (sort)
+            query.sort(sort);
+        if (select)
+            query.select(select);
+        if (lean)
+            query.lean();
+        if (populate)
+            query.populate(populate);
+        if (session)
+            query.session(session);
+        return query.exec();
     };
     find = async ({ filter = {}, options = {}, }) => {
         const { limit, skip, sort, lean, populate, select, session } = options;

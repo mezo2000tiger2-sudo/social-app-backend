@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { type HydratedDocument, Types } from "mongoose";
-import { AllowEnum } from "../../../common/enum/user.enum.js";
+import { AllowEnum, OnModelEnum } from "../../../common/enum/user.enum.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
 import { IComment } from "../../models/comment.model.js";
 import commentModel from "../../models/comment.model.js";
@@ -66,7 +66,6 @@ export async function setCommentFolderId(
         },
     });
     if (!comment) throw new AppError("comment not found", 404);
-    if (!comment.postId) throw new AppError("invalid postId", 404);
 
     req.comment = comment;
     req.folderId = String(comment.folderId);
@@ -87,10 +86,15 @@ export async function assertCanDeleteComment(
     comment: HydratedDocument<IComment>,
     userId: Types.ObjectId,
 ) {
-    const post = await postRepo.findById({ id: comment.postId.toString() });
-
     const isCommentOwner = comment.createdBy.equals(userId);
-    const isPostOwner = !!post && post.createdBy.equals(userId);
+    let isPostOwner = false;
+
+    if (comment.onModel === OnModelEnum.Post) {
+        const post = await postRepo.findById({
+            id: comment.refId.toString(),
+        });
+        isPostOwner = !!post && post.createdBy.equals(userId);
+    }
 
     if (!isCommentOwner && !isPostOwner) {
         throw new AppError("you are not allowed to delete this comment", 403);

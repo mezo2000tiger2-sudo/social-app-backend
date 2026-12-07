@@ -9,14 +9,14 @@ import CS from "./comment.service.js";
 import { setComment, setCommentFolderId } from "./comment.helper.js";
 import {
     createCommentSchema,
-    createReplyCommentSchema,
     deleteCommentSchema,
     getCommentSchema,
+    getCommentsRepliesSchema,
     getPostCommentsSchema,
     updateCommentSchema,
 } from "./comment.validation.js";
 
-const commentRoute = Router();
+const commentRoute = Router({mergeParams:true});
 
 const commentUploads = multerCloudinary({
     customStorage: (req) => `${String(req.user?._id)}/comments/${req.folderId}`,
@@ -24,7 +24,7 @@ const commentUploads = multerCloudinary({
 });
 
 commentRoute.post(
-    "/create-comment/:postId",
+    "/",
     authentication,
     setFolderId,
     commentUploads.array("attachments", 5),
@@ -33,20 +33,28 @@ commentRoute.post(
     GlobalSuccessResponse,
 );
 commentRoute.post(
-    "/:commentId/reply/",
+    "/:commentId/reply",
     authentication,
     setCommentFolderId,
     commentUploads.array("attachments", 5),
-    Validation(createReplyCommentSchema),
-    CS.createReplyComment,
+    Validation(createCommentSchema),
+    CS.createComment,
     GlobalSuccessResponse,
 );
 
 commentRoute.get(
-    "/post-comments/:postId",
+    "/post-comments/",
     authentication,
     Validation(getPostCommentsSchema),
     CS.getPostComments,
+    GlobalSuccessResponse,
+);
+
+commentRoute.get(
+    "/comments-replies/",
+    authentication,
+    Validation(getCommentsRepliesSchema),
+    CS.getCommentsReplies,
     GlobalSuccessResponse,
 );
 

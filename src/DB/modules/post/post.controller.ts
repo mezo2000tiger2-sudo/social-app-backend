@@ -13,11 +13,15 @@ import {
     getMyPostsSchema,
     getPostSchema,
     getUserPostsSchema,
+    likePostSchema,
     updatePostSchema,
 } from "./post.validation.js";
 import { setPostFolderId } from "./post.helper.js";
+import commentRoute from "../comment/comment.controller.js";
 
 const postRoute = Router();
+
+postRoute.use('/:postId/comments',commentRoute)
 
 postRoute.post('/create-post',
     authentication,
@@ -60,6 +64,14 @@ postRoute.delete(
     setPostFolderId,
     Validation(deletePostSchema),
     PS.deletePost,
+    GlobalSuccessResponse,
+);
+postRoute.post(
+    "/like/:postId",
+    authentication,
+    setPostFolderId,
+    Validation(likePostSchema),
+    PS.likePost,
     GlobalSuccessResponse,
 );
 

@@ -95,6 +95,11 @@ export const getUserPostsSchema = {
     }),
     query: z.strictObject(paginationSchema),
 };
+export const likePostSchema = {
+    params: z.strictObject({
+        postId: generalRules.id,
+    }),
+};
 
 const postIdParamSchema = {
     postId: generalRules.id,
