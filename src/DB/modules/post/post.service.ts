@@ -2,7 +2,6 @@ import { NextFunction, Request, Response } from "express";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
 import { PostsRepository } from "../../repositories/posts.repository.js";
 import { UserRepository } from "../../repositories/user.repository.js";
-import RedisService from "../../connectRedis.js";
 import { Types } from "mongoose";
 import cloudinary from "../../../common/utils/cloudinary.js";
 import notificationService from "../../services/notification.service.js";
@@ -15,7 +14,6 @@ class PostService {
     createPost = async (req: Request, res: Response, next: NextFunction) => {
         const { content, tags, allowComment, availability } = req.body;
 
-        let fcmTokens: string[] = [];
         let mentions: Types.ObjectId[] = [];
         if (tags?.length) {
             const users = await this._userRepo.find({
@@ -29,8 +27,6 @@ class PostService {
             for (const user of users) {
                 if (user._id.toString() == req.user._id.toString())
                     throw new AppError("you can't tag your self");
-                const tokens = await RedisService.getFCMs(user._id);
-                fcmTokens.push(...tokens);
                 mentions.push(user._id);
             }
         }
@@ -60,14 +56,25 @@ class PostService {
             );
             throw new AppError("failed to create");
         }
-        if (fcmTokens?.length) {
-            await notificationService.sendNotifications({
-                tokens: fcmTokens,
-                data: {
-                    title: `${req.user.fName} taged you on post`,
-                    body: "you have new tag on post",
-                },
-            });
+        const createdPostId = (
+            post[0] as { _id?: Types.ObjectId } | undefined
+        )?._id;
+
+        if (createdPostId && mentions.length) {
+            await Promise.all(
+                mentions.map((recipient_id) =>
+                    notificationService.notify({
+                        recipient_id,
+                        sender_id: req.user._id,
+                        type: "post_tag",
+                        target_id: createdPostId,
+                        data: {
+                            title: `${req.user.fName} taged you on post`,
+                            body: "you have new tag on post",
+                        },
+                    }),
+                ),
+            );
         }
         res.locals.data = post;
         res.locals.statusCode = 201;
@@ -112,14 +119,15 @@ class PostService {
             );
         }
 
-        const updatedTages = new Set(
+        const originallyTagged = new Set(
             (post.tags ?? []).map((tag) => tag.toString()),
         );
+        const updatedTages = new Set(originallyTagged);
 
         removeTags?.forEach((tag: string) =>
             updatedTages.delete(tag.toString()),
         );
-        let fcmTokens: string[] = [];
+        const newlyTaggedRecipients: Types.ObjectId[] = [];
         if (tags?.length) {
             const users = await this._userRepo.find({
                 filter: {
@@ -132,8 +140,9 @@ class PostService {
             for (const user of users) {
                 if (user._id.toString() == req.user._id.toString())
                     throw new AppError("you can't tag your self");
-                const tokens = await RedisService.getFCMs(user._id);
-                fcmTokens.push(...tokens);
+                if (!originallyTagged.has(user._id.toString())) {
+                    newlyTaggedRecipients.push(user._id);
+                }
                 updatedTages.add(user._id.toString());
             }
         }
@@ -146,14 +155,21 @@ class PostService {
         if (content != undefined) post.content = content;
 
         await post.save();
-        if (fcmTokens?.length) {
-            await notificationService.sendNotifications({
-                tokens: fcmTokens,
-                data: {
-                    title: `${req.user.fName} taged you on post`,
-                    body: "you have new tag on an updated post",
-                },
-            });
+        if (newlyTaggedRecipients.length) {
+            await Promise.all(
+                newlyTaggedRecipients.map((recipient_id) =>
+                    notificationService.notify({
+                        recipient_id,
+                        sender_id: req.user._id,
+                        type: "post_tag",
+                        target_id: post._id,
+                        data: {
+                            title: `${req.user.fName} taged you on post`,
+                            body: "you have new tag on an updated post",
+                        },
+                    }),
+                ),
+            );
         }
 
         res.locals.data = post;
@@ -173,7 +189,7 @@ class PostService {
             search: {
                 $or: [...PostAvaliability(req)],
             },
-            sort: ({ createdAt: -1 } as unknown) as string,
+            sort: { createdAt: -1 } as unknown as string,
         });
 
         res.locals.data = { posts: data };
@@ -233,10 +249,12 @@ class PostService {
                 _id: postId,
             },
         });
-        if(!post){
-            throw new AppError("post not found",404);
+        if (!post) {
+            throw new AppError("post not found", 404);
         }
-        const isLike = post.likes?.some((id) => id.toString() === req.user._id.toString());
+        const isLike = post.likes?.some(
+            (id) => id.toString() === req.user._id.toString(),
+        );
 
         const updateQuery = isLike
             ? { $pull: { likes: req.user._id } }
@@ -244,18 +262,33 @@ class PostService {
         const postUpdated = await this._postRepo.findOneAndUpdate({
             filter: {
                 _id: postId,
-                $or: [
-                    ...PostAvaliability(req)
-                ],
-                likes:{$in:[req.user._id]}
-
+                $or: [...PostAvaliability(req)],
+                likes: { $in: [req.user._id] },
             },
             update: updateQuery,
         });
+        if (post) {
+            if (
+                !isLike &&
+                post.createdBy.toString() !== req.user._id.toString()
+            ) {
+                await notificationService.notify({
+                    recipient_id: post.createdBy,
+                    sender_id: req.user._id,
+                    type: "post_like",
+                    target_id: post._id,
+                    data: {
+                        title: `${req.user.fName} liked your post`,
+                        body: `${req.user.fName} liked your post`,
+                    },
+                });
+            }
 
-        res.locals.data = postUpdated;
-        res.locals.statusCode = 200;
-        next();
+            res.locals.data = postUpdated;
+            res.locals.statusCode = 200;
+            next();
+        }
     };
 }
+
 export default new PostService();

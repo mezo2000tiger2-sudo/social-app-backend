@@ -13,6 +13,7 @@ import { PostAvaliability } from "../../../common/utils/post.avaliability.js";
 import { AllowEnum, OnModelEnum } from "../../../common/enum/user.enum.js";
 import { IComment } from "../../models/comment.model.js";
 import { IPost } from "../../models/post.model.js";
+import notificationService from "../../services/notification.service.js";
 
 const MAX_COMMENT_ATTACHMENTS = 5;
 
@@ -120,6 +121,22 @@ class CommentService {
         if (!comment) {
             await this._destroyUploadedFiles(files);
             throw new AppError("failed to create comment", 500);
+        }
+
+        if (doc.createdBy.toString() !== req.user._id.toString()) {
+            await notificationService.notify({
+                recipient_id: doc.createdBy,
+                sender_id: req.user._id,
+                type:
+                    onModel === OnModelEnum.Comment
+                        ? "comment_reply"
+                        : "comment_on_post",
+                target_id: comment._id,
+                data: {
+                    title: "you have a new comment",
+                    body: "you have a new comment",
+                },
+            });
         }
 
         res.locals.data = comment;
