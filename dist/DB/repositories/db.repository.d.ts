@@ -68,6 +68,10 @@ export declare abstract class DBRepository<T> {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
     }) => Promise<import("mongodb").DeleteResult>;
+    deleteMany: ({ filter, options, }: {
+        filter: QueryFilter<T>;
+        options?: QueryOptions<T>;
+    }) => Promise<import("mongodb").DeleteResult>;
     findOneAndDelete: ({ filter, options, }: {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;

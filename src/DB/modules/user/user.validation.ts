@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { GenderEnum } from "../../../common/enum/user.enum.js";
+import { generalRules } from "../../../common/utils/generalRules.js";
 
 
 
@@ -11,6 +12,7 @@ export const updateProfileSchema = {
       age: z.coerce.number().min(18, 'age must be at least 18').max(100, 'age must be at most 100'),
       gender: z.enum([GenderEnum.male, GenderEnum.female], 'gender must be either male or female'),
       phone: z.coerce.number(),
+      attachment: generalRules.file.optional(),
     })
     .partial(),
 };

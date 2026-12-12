@@ -9,10 +9,11 @@ import {
 } from "@aws-sdk/client-s3";
 import { StoreEnum } from "../../common/enum/multer.enum.js";
 import { createReadStream } from "node:fs";
-import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { r2Client } from "../../config/r2.config.js";
 import { R2_S3_BUCKET_NAME } from "../../config/config.service.js";
+
+const PRE_SIGNED_URL_EXPIRES_IN = 60 * 60;
 
 export default class R2Service {
     private readonly client: S3Client;
@@ -50,58 +51,16 @@ export default class R2Service {
         path = "General",
         files,
         store_type = StoreEnum.disk,
-        isLarge = false,
     }: {
         path?: string;
         files: Express.Multer.File[];
         store_type?: StoreEnum;
-        isLarge?: boolean;
     }): Promise<string[]> {
-        let keys;
-        if (isLarge) {
-            keys = await Promise.all(
-                files.map((file) => {
-                    return this.uploadLargeFile({
-                        file,
-                        path,
-                        store_type,
-                    });
-                }),
-            );
-        } else {
-            keys = await Promise.all(
-                files.map((file) => {
-                    return this.uploadFile({ file, path, store_type });
-                }),
-            );
-        }
-        return keys;
-    }
-    async uploadLargeFile({
-        path = "General",
-        file,
-        store_type = StoreEnum.disk,
-    }: {
-        path?: string;
-        file: Express.Multer.File;
-        store_type?: StoreEnum;
-    }): Promise<string> {
-        const Key = `${path}/${randomUUID()}__${file.originalname}`;
-        const command = new Upload({
-            client: this.client,
-            params: {
-                Bucket: R2_S3_BUCKET_NAME,
-                Key,
-                Body:
-                    store_type == StoreEnum.memory
-                        ? file.buffer
-                        : createReadStream(file.path),
-                ContentType: file.mimetype,
-            },
-        });
-        await command.done();
-        return Key;
-        
+        return Promise.all(
+            files.map((file) => {
+                return this.uploadFile({ file, path, store_type });
+            }),
+        );
     }
     async deleteFile(Key: string) {
         const command = new DeleteObjectCommand({
@@ -111,6 +70,8 @@ export default class R2Service {
         return await this.client.send(command);
     }
     async deleteFiles(Keys: string[]) {
+        if (Keys.length === 0) return;
+
         const mappedKeys = Keys.map((key) => {
             return { Key: key };
         });
@@ -185,7 +146,7 @@ export default class R2Service {
                 : undefined,
         });
         const url = await getSignedUrl(this.client, command, {
-            expiresIn: expiresIn ?? 60,
+            expiresIn: expiresIn ?? PRE_SIGNED_URL_EXPIRES_IN,
         });
         return url;
     }

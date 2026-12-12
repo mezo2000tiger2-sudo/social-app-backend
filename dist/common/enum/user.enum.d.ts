@@ -18,4 +18,8 @@ export declare enum AllowEnum {
     allow = "allow",
     notAllow = "notAllow"
 }
+export declare enum OnModelEnum {
+    Post = "Post",
+    Comment = "Comment"
+}
 //# sourceMappingURL=user.enum.d.ts.map

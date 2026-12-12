@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AllowEnum = exports.AvailabilityEnum = exports.providorEnum = exports.roleEnum = exports.GenderEnum = void 0;
+exports.OnModelEnum = exports.AllowEnum = exports.AvailabilityEnum = exports.providorEnum = exports.roleEnum = exports.GenderEnum = void 0;
 var GenderEnum;
 (function (GenderEnum) {
     GenderEnum["male"] = "male";
@@ -26,4 +26,9 @@ var AllowEnum;
     AllowEnum["allow"] = "allow";
     AllowEnum["notAllow"] = "notAllow";
 })(AllowEnum || (exports.AllowEnum = AllowEnum = {}));
+var OnModelEnum;
+(function (OnModelEnum) {
+    OnModelEnum["Post"] = "Post";
+    OnModelEnum["Comment"] = "Comment";
+})(OnModelEnum || (exports.OnModelEnum = OnModelEnum = {}));
 //# sourceMappingURL=user.enum.js.map

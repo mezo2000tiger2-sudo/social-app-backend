@@ -179,7 +179,7 @@ const bootstrap = async () => {
             fields:{
                 createUser:{
                     type:new GraphQLObjectType({
-                        name: "getUser",
+                        name: "createUser",
                         fields: {
                             id: { type: GraphQLInt },
                             name: { type: GraphQLString },
@@ -200,7 +200,7 @@ const bootstrap = async () => {
                             throw new Error(`User with id ${id} already exists.`);
                         }
                         users.push({ id, name, age, gender });
-                        return users;
+                        return { id, name, age, gender };
                     }
                 }
             }

@@ -11,12 +11,9 @@ const helmet_1 = __importDefault(require("helmet"));
 const globalErrorHandling_js_1 = require("./common/utils/globalErrorHandling.js");
 const auth_controller_js_1 = __importDefault(require("./DB/modules/auth/auth.controller.js"));
 const user_controller_js_1 = __importDefault(require("./DB/modules/user/user.controller.js"));
-const successResponse_js_1 = require("./common/middleware/successResponse.js");
+const alert_controller_js_1 = __importDefault(require("./DB/modules/alert/alert.controller.js"));
 const connectDB_js_1 = __importDefault(require("./DB/connectDB.js"));
 const connectRedis_js_1 = __importDefault(require("./DB/connectRedis.js"));
-const s3_service_js_1 = __importDefault(require("./DB/services/s3.service.js"));
-const promises_1 = require("node:stream/promises");
-const notification_service_js_1 = __importDefault(require("./DB/services/notification.service.js"));
 const post_controller_js_1 = __importDefault(require("./DB/modules/post/post.controller.js"));
 const comment_controller_js_1 = __importDefault(require("./DB/modules/comment/comment.controller.js"));
 const express_2 = require("graphql-http/lib/use/express");
@@ -43,59 +40,72 @@ const bootstrap = async () => {
     app.use("/users", user_controller_js_1.default);
     app.use("/posts", post_controller_js_1.default);
     app.use("/comments", comment_controller_js_1.default);
-    app.post("/send-notification", async (req, res, next) => {
-        await notification_service_js_1.default.sendNotification({
-            token: req.body.token,
-            data: {
-                title: "hihihihih",
-                body: "hihihihih",
-            },
-        });
-    });
-    app.get("/upload/pre-signed/*path", async (req, res, next) => {
-        const { download } = req.query;
-        const { path } = req.params;
-        const Key = path.join("/");
-        const url = await new s3_service_js_1.default().getPreSignedUrl({
-            Key,
-            download: download == "true",
-        });
-        res.locals.data = url;
-        res.locals.statusCode = 200;
-        next();
-    }, successResponse_js_1.GlobalSuccessResponse);
-    app.get("/upload", async (req, res, next) => {
-        const { folderName } = req.query;
-        if (typeof folderName !== "string") {
-            throw new globalErrorHandling_js_1.AppError("folderName query parameter is required", 400);
-        }
-        const { Contents } = await new s3_service_js_1.default().getFiles(folderName);
-        const data = Contents?.map((file) => {
-            return { key: file.Key };
-        });
-        res.locals.data = data;
-        res.locals.statusCode = 200;
-        next();
-    }, successResponse_js_1.GlobalSuccessResponse);
-    app.get("/upload/*path", async (req, res, next) => {
-        const { dowenload } = req.query;
-        const { path } = req.params;
-        const Key = path.join("/");
-        const result = await new s3_service_js_1.default().getFile(Key);
-        const body = result.Body;
-        res.setHeader("Content-type", result.ContentType);
-        res.setHeader("cross-origin-resource-policy", "cross-origin");
-        res.setHeader("content-disposition", "cross-origin");
-        if (dowenload && dowenload == "true") {
-            res.setHeader("Content-Disposition", `attachment; filename="${path.pop}"`);
-        }
-        (0, promises_1.pipeline)(body, res);
-    });
-    app.get("/", (req, res, next) => {
-        res.locals.message = "welcome to my app";
-        res.locals.statusCode = 200;
-        next();
-    }, successResponse_js_1.GlobalSuccessResponse);
+    app.use("/alerts", alert_controller_js_1.default);
+    // app.get(
+    //     "/upload/pre-signed/*path",
+    //     async (req: Request, res: Response, next: NextFunction) => {
+    //         const { download } = req.query;
+    //         const { path } = req.params as { path: string[] };
+    //         const Key = path.join("/");
+    //         const url = await new S3Service().getPreSignedUrl({
+    //             Key,
+    //             download: download == "true",
+    //         });
+    //         res.locals.data = url;
+    //         res.locals.statusCode = 200;
+    //         next();
+    //     },
+    //     GlobalSuccessResponse,
+    // );
+    // app.get(
+    //     "/upload",
+    //     async (req: Request, res: Response, next: NextFunction) => {
+    //         const { folderName } = req.query;
+    //         if (typeof folderName !== "string") {
+    //             throw new AppError(
+    //                 "folderName query parameter is required",
+    //                 400,
+    //             );
+    //         }
+    //         const { Contents } = await new S3Service().getFiles(folderName);
+    //         const data = Contents?.map((file) => {
+    //             return { key: file.Key };
+    //         });
+    //         res.locals.data = data;
+    //         res.locals.statusCode = 200;
+    //         next();
+    //     },
+    //     GlobalSuccessResponse,
+    // );
+    // app.get(
+    //     "/upload/*path",
+    //     async (req: Request, res: Response, next: NextFunction) => {
+    //         const { dowenload } = req.query;
+    //         const { path } = req.params as { path: string[] };
+    //         const Key = path.join("/");
+    //         const result = await new S3Service().getFile(Key);
+    //         const body = result.Body as NodeJS.ReadableStream;
+    //         res.setHeader("Content-type", result.ContentType!);
+    //         res.setHeader("cross-origin-resource-policy", "cross-origin");
+    //         res.setHeader("content-disposition", "cross-origin");
+    //         if (dowenload && dowenload == "true") {
+    //             res.setHeader(
+    //                 "Content-Disposition",
+    //                 `attachment; filename="${path.pop}"`,
+    //             );
+    //         }
+    //         pipeline(body, res);
+    //     },
+    // );
+    // app.get(
+    //     "/",
+    //     (req: Request, res: Response, next: NextFunction) => {
+    //         res.locals.message = "welcome to my app";
+    //         res.locals.statusCode = 200;
+    //         next();
+    //     },
+    //     GlobalSuccessResponse,
+    // );
     const users = [
         { id: 1, name: "ahmed", age: "20", gender: "male" },
         { id: 2, name: "ali", age: "22", gender: "male" },
@@ -138,6 +148,37 @@ const bootstrap = async () => {
                 },
             },
         }),
+        mutation: new graphql_1.GraphQLObjectType({
+            name: "mutation",
+            fields: {
+                createUser: {
+                    type: new graphql_1.GraphQLObjectType({
+                        name: "createUser",
+                        fields: {
+                            id: { type: graphql_1.GraphQLInt },
+                            name: { type: graphql_1.GraphQLString },
+                            age: { type: graphql_1.GraphQLString },
+                            gender: { type: graphql_1.GraphQLString },
+                        },
+                    }),
+                    args: {
+                        id: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLInt) },
+                        name: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLString) },
+                        age: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLString) },
+                        gender: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLString) },
+                    },
+                    resolve: (parent, args) => {
+                        const { id, name, age, gender } = args;
+                        const userExists = users.find(user => user.id === id);
+                        if (userExists) {
+                            throw new Error(`User with id ${id} already exists.`);
+                        }
+                        users.push({ id, name, age, gender });
+                        return { id, name, age, gender };
+                    }
+                }
+            }
+        })
     });
     app.use("/graphql", (0, express_2.createHandler)({ schema }));
     app.use("{/*demo}", (req, res) => {

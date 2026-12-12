@@ -3,10 +3,7 @@ import { AllowEnum, AvailabilityEnum, OnModelEnum } from "../../common/enum/user
 
 export interface IPost {
     content: string;
-    attachments: {
-        url: string;
-        publicId: string;
-    }[];
+    attachments: string[];
     createdBy: Types.ObjectId;
     folderId: string;
     tags?: Types.ObjectId[];
@@ -24,12 +21,10 @@ const PostScheme = new mongoose.Schema<IPost>(
             },
             trim: true,
         },
-        attachments: [
-            {
-                url: { type: String, required: true },
-                publicId: { type: String, required: true },
-            },
-        ],
+        attachments: {
+            type: [String],
+            default: [],
+        },
         folderId: { type: String, trim: true },
         createdBy: { type: Types.ObjectId, ref: "User", required: true },
         tags: [{ type: Types.ObjectId, ref: "User" }],

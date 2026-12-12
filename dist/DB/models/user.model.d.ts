@@ -1,15 +1,11 @@
 import mongoose from "mongoose";
 import { GenderEnum, providorEnum, roleEnum } from "../../common/enum/user.enum.js";
-export interface IUserProfileImage {
-    url: string;
-    publicId: string;
-}
 export interface IUser {
     fName: string;
     lName: string;
     email: string;
     password: string;
-    profileImage: IUserProfileImage[];
+    profileImage: string[];
     gender?: GenderEnum | undefined;
     role?: roleEnum | undefined;
     isConfirmed: Boolean;

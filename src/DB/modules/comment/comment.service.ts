@@ -1,7 +1,9 @@
 import { type NextFunction, type Request, type Response } from "express";
 import { HydratedDocument, Types } from "mongoose";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
-import cloudinary from "../../../common/utils/cloudinary.js";
+import R2Service from "../../services/r2.service.js";
+import { StoreEnum } from "../../../common/enum/multer.enum.js";
+import { getPreSignedUrls } from "../../../common/utils/r2.js";
 
 import {
     assertCanDeleteComment,
@@ -18,92 +20,126 @@ import notificationService from "../../services/notification.service.js";
 const MAX_COMMENT_ATTACHMENTS = 5;
 
 class CommentService {
-    private readonly _commentRepo = new CommentRepository(); 
-    private readonly _postRepo = new PostsRepository(); 
+    private readonly _commentRepo = new CommentRepository();
+    private readonly _postRepo = new PostsRepository();
+    private readonly _r2 = new R2Service();
 
-    private _destroyUploadedFiles = async (files: Express.Multer.File[]) => {
-        await this._destroyPublicIds(
-            files
-                .map((file) => file.filename)
-                .filter((publicId): publicId is string => Boolean(publicId)),
+    private _deleteKeys = async (keys: string[]) => {
+        if (!keys.length) return;
+
+        await this._r2.deleteFiles(keys).catch((cleanupError) =>
+            console.error("failed to delete R2 files", cleanupError),
         );
     };
 
-    private _destroyPublicIds = async (publicIds: string[]) => {
-        await Promise.all(
-            publicIds.map((publicId) =>
-                cloudinary.uploader.destroy(publicId, {
-                    resource_type: "image",
-                }),
-            ),
-        );
+    private _serializeCommentObject = async (raw: Record<string, any>) => {
+        const attachmentKeys = Array.isArray(raw.attachments)
+            ? raw.attachments.filter(
+                  (key: unknown): key is string => typeof key === "string",
+              )
+            : [];
+        const attachments = await getPreSignedUrls(attachmentKeys);
+
+        const serialized: Record<string, any> = {
+            ...raw,
+            attachments,
+            attachmentKeys,
+        };
+
+        if (
+            raw.createdBy &&
+            typeof raw.createdBy === "object" &&
+            Array.isArray(raw.createdBy.profileImage)
+        ) {
+            const profileImageKeys = raw.createdBy.profileImage.filter(
+                (key: unknown): key is string => typeof key === "string",
+            );
+            serialized.createdBy = {
+                ...raw.createdBy,
+                profileImage: await getPreSignedUrls(profileImageKeys),
+                profileImageKeys,
+            };
+        }
+
+        if (Array.isArray(raw.replies)) {
+            serialized.replies = await Promise.all(
+                raw.replies.map((reply: Record<string, any>) =>
+                    this._serializeCommentObject(reply),
+                ),
+            );
+        }
+
+        return serialized;
+    };
+
+    private _serializeComment = async (comment: HydratedDocument<IComment>) => {
+        return this._serializeCommentObject(comment.toObject());
     };
 
     createComment = async (req: Request, res: Response, next: NextFunction) => {
-        const { content,onModel } = req.body;
+        const { content, onModel } = req.body;
         const { folderId } = req;
-        const {postId , commentId} = req.params as {postId:string,commentId?:string};
+        const { postId, commentId } = req.params as {
+            postId: string;
+            commentId?: string;
+        };
         const files = Array.isArray(req.files) ? req.files : [];
-        const attachments = files.map((file) => ({
-            url: file.path,
-            publicId: file.filename,
-        }));
 
-        let doc:HydratedDocument<IComment | IPost> | null = null;
-        if(onModel === OnModelEnum.Comment && commentId){
+        let doc: HydratedDocument<IComment | IPost> | null = null;
+        if (onModel === OnModelEnum.Comment && commentId) {
             const comment = await this._commentRepo.findOne({
-                filter:{
+                filter: {
                     _id: new Types.ObjectId(commentId),
                     refId: new Types.ObjectId(postId),
                 },
-                options:{
-                    populate:[
+                options: {
+                    populate: [
                         {
-                            path:"refId",
-                            match:{
-                            _id: new Types.ObjectId(postId),
-                            $or:[...PostAvaliability(req)],
-                            allowComment:AllowEnum.allow
-                            }
-                        }
-                    ]
-                }
-            })
-            if(!comment?.refId) {
-                await this._destroyUploadedFiles(files)
-                throw new AppError("comment not found or you don't have access to it",404)
+                            path: "refId",
+                            match: {
+                                _id: new Types.ObjectId(postId),
+                                $or: [...PostAvaliability(req)],
+                                allowComment: AllowEnum.allow,
+                            },
+                        },
+                    ],
+                },
+            });
+            if (!comment?.refId) {
+                throw new AppError(
+                    "comment not found or you don't have access to it",
+                    404,
+                );
             }
-            doc = comment
-        }
-        else if(onModel === OnModelEnum.Post && !commentId){
+            doc = comment;
+        } else if (onModel === OnModelEnum.Post && !commentId) {
             const post = await this._postRepo.findOne({
-                filter:{
+                filter: {
                     _id: new Types.ObjectId(postId),
-                    $or:[...PostAvaliability(req)],
-                    allowComment:AllowEnum.allow
-                }
-            })
-            if(!post) {
-                await this._destroyUploadedFiles(files)
-                throw new AppError("post not found or you don't have access to it",404)
+                    $or: [...PostAvaliability(req)],
+                    allowComment: AllowEnum.allow,
+                },
+            });
+            if (!post) {
+                throw new AppError(
+                    "post not found or you don't have access to it",
+                    404,
+                );
             }
-            doc = post
-        }
-        else{
-            await this._destroyUploadedFiles(files)
-            throw new AppError("invalid onModel or commentId",400)
+            doc = post;
+        } else {
+            throw new AppError("invalid onModel or commentId", 400);
         }
 
+        const attachmentKeys = files.length
+            ? await this._r2.uploadFiles({
+                  path: `social-app/${String(req.user._id)}/comments/${folderId}`,
+                  files,
+                  store_type: StoreEnum.memory,
+              })
+            : [];
 
-
-
-
-        if (!doc) {
-            await this._destroyUploadedFiles(files);
-            throw new AppError("invalid comment target", 400);
-        }
-
-        let comment;
+        let comment: HydratedDocument<IComment> | undefined;
         try {
             [comment] = await this._commentRepo.create({
                 content,
@@ -111,15 +147,15 @@ class CommentService {
                 onModel,
                 createdBy: req.user._id,
                 folderId: folderId,
-                attachments,
+                attachments: attachmentKeys,
             });
         } catch (error) {
-            await this._destroyUploadedFiles(files);
+            await this._deleteKeys(attachmentKeys);
             throw error;
         }
 
         if (!comment) {
-            await this._destroyUploadedFiles(files);
+            await this._deleteKeys(attachmentKeys);
             throw new AppError("failed to create comment", 500);
         }
 
@@ -139,12 +175,10 @@ class CommentService {
             });
         }
 
-        res.locals.data = comment;
+        res.locals.data = await this._serializeComment(comment);
         res.locals.statusCode = 201;
         next();
     };
-
-
 
     getPostComments = async (
         req: Request,
@@ -171,10 +205,15 @@ class CommentService {
             },
         });
 
-        res.locals.data = comments;
+        const data = await Promise.all(
+            comments.data.map((comment) => this._serializeComment(comment)),
+        );
+
+        res.locals.data = { ...comments, data };
         res.locals.statusCode = 200;
         next();
     };
+
     getCommentsReplies = async (
         req: Request,
         res: Response,
@@ -210,7 +249,11 @@ class CommentService {
             ],
         });
 
-        res.locals.data = comments;
+        const data = await Promise.all(
+            comments.data.map((comment) => this._serializeComment(comment)),
+        );
+
+        res.locals.data = { ...comments, data };
         res.locals.statusCode = 200;
         next();
     };
@@ -220,7 +263,7 @@ class CommentService {
         res: Response,
         next: NextFunction,
     ) => {
-        res.locals.data = req.comment;
+        res.locals.data = await this._serializeComment(req.comment);
         res.locals.statusCode = 200;
         next();
     };
@@ -228,54 +271,62 @@ class CommentService {
     updateComment = async (req: Request, res: Response, next: NextFunction) => {
         const comment = req.comment;
         const files = Array.isArray(req.files) ? req.files : [];
-        let saved = false;
+
+        assertCommentOwner(comment, req.user._id);
+
+        const { content, removeFiles } = req.body;
+        const requestedRemovals: string[] = Array.isArray(removeFiles)
+            ? removeFiles.filter((key): key is string => typeof key === "string")
+            : [];
+        const keysToRemove = [...new Set(requestedRemovals)];
+
+        if (keysToRemove.some((key) => !comment.attachments.includes(key))) {
+            throw new AppError("some files not exist on comment", 400);
+        }
+
+        const nextAttachmentsCount =
+            comment.attachments.length - keysToRemove.length + files.length;
+        if (nextAttachmentsCount > MAX_COMMENT_ATTACHMENTS) {
+            throw new AppError(
+                "comment can have at most 5 attachments",
+                400,
+            );
+        }
+
+        const nextContent = content === undefined ? comment.content : content;
+        if (!nextContent?.trim() && nextAttachmentsCount === 0) {
+            throw new AppError(
+                "content or at least one attachment is required",
+                400,
+            );
+        }
+
+        const newKeys = files.length
+            ? await this._r2.uploadFiles({
+                  path: `social-app/${String(req.user._id)}/comments/${req.folderId || comment.folderId || comment._id}`,
+                  files,
+                  store_type: StoreEnum.memory,
+              })
+            : [];
+
+        comment.attachments = [
+            ...comment.attachments.filter((key) => !keysToRemove.includes(key)),
+            ...newKeys,
+        ];
+        if (content !== undefined) comment.content = content;
 
         try {
-            assertCommentOwner(comment, req.user._id);
-
-            const { content, removeFiles } = req.body;
-            const newAttachments = files.map((file) => ({
-                url: file.path,
-                publicId: file.filename,
-            }));
-            const requestedRemovals: string[] = Array.isArray(removeFiles)
-                ? removeFiles.filter((id): id is string => typeof id === "string")
-                : [];
-            const filesToRemove = [...new Set(requestedRemovals)];
-
-            if (filesToRemove.some((publicId) =>
-                !comment.attachments.some((a) => a.publicId === publicId),
-            )) {
-                throw new AppError("some files not exist on comment", 400);
-            }
-
-            const nextAttachments = [
-                ...comment.attachments.filter((a) => !filesToRemove.includes(a.publicId)),
-                ...newAttachments,
-            ];
-            if (nextAttachments.length > MAX_COMMENT_ATTACHMENTS) {
-                throw new AppError("comment can have at most 5 attachments", 400);
-            }
-
-            const nextContent = content === undefined ? comment.content : content;
-            if (!nextContent?.trim() && nextAttachments.length === 0) {
-                throw new AppError("content or at least one attachment is required", 400);
-            }
-
-            comment.attachments = nextAttachments;
-            if (content !== undefined) comment.content = content;
-
             await comment.save();
-            saved = true;
-            if (filesToRemove.length) await this._destroyPublicIds(filesToRemove);
-
-            res.locals.data = comment;
-            res.locals.statusCode = 200;
-            next();
         } catch (error) {
-            if (!saved && files.length) await this._destroyUploadedFiles(files);
+            await this._deleteKeys(newKeys);
             throw error;
         }
+
+        await this._deleteKeys(keysToRemove);
+
+        res.locals.data = await this._serializeComment(comment);
+        res.locals.statusCode = 200;
+        next();
     };
 
     deleteComment = async (req: Request, res: Response, next: NextFunction) => {
@@ -285,10 +336,12 @@ class CommentService {
         const replies = await this._commentRepo.find({
             filter: { refId: comment._id, onModel: OnModelEnum.Comment },
         });
-        const publicIdsToDestroy = [
-            ...comment.attachments,
-            ...replies.flatMap((reply) => reply.attachments),
-        ].map((attachment) => attachment.publicId);
+        const attachmentKeys = [
+            ...new Set([
+                ...comment.attachments,
+                ...replies.flatMap((reply) => reply.attachments),
+            ]),
+        ];
 
         const { deletedCount } = await this._commentRepo.deleteOne({
             filter: { _id: comment._id },
@@ -300,9 +353,14 @@ class CommentService {
                 filter: { refId: comment._id, onModel: OnModelEnum.Comment },
             });
         }
-        if (publicIdsToDestroy.length) await this._destroyPublicIds(publicIdsToDestroy);
 
-        res.locals.data = comment;
+        await this._deleteKeys(attachmentKeys);
+
+        res.locals.data = {
+            ...comment.toObject(),
+            attachments: [],
+            attachmentKeys,
+        };
         res.locals.message = "comment deleted successfully";
         res.locals.statusCode = 200;
         next();

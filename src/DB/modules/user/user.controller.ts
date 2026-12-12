@@ -3,8 +3,7 @@ import US from "./user.service.js";
 import { Validation } from "../../../common/middleware/validation.js";
 import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
 import { authentication } from "../../../common/middleware/authentecation.js";
-import { multerCloudinary } from "../../../common/middleware/multer.cloudinary.js";
-import { MulterEnum } from "../../../common/enum/multer.enum.js";
+import multerCloud from "../../../common/middleware/multer.cloud.js";
 import {
     searchUsersSchema,
     updatePasswordSchema,
@@ -18,10 +17,7 @@ userRoute.get("/profile", authentication, US.getProfile, GlobalSuccessResponse);
 userRoute.patch(
     "/profile",
     authentication,
-    multerCloudinary({
-        customStorage: "avatars",
-        customTypes: MulterEnum.image,
-    }).single("profileImage"),
+    multerCloud({}).single("profileImage"),
     Validation(updateProfileSchema),
     US.updateProfile,
     GlobalSuccessResponse,

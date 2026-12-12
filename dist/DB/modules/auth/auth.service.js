@@ -4,8 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const globalErrorHandling_js_1 = require("../../../common/utils/globalErrorHandling.js");
-const cloudinary_js_1 = __importDefault(require("../../../common/utils/cloudinary.js"));
 const user_repository_js_1 = require("../../repositories/user.repository.js");
+const r2_service_js_1 = __importDefault(require("../../services/r2.service.js"));
 const connectRedis_js_1 = __importDefault(require("../../connectRedis.js"));
 const hash_js_1 = require("../../../common/security/hash.js");
 const sendEmail_js_1 = require("../../../common/utils/sendEmail.js");
@@ -20,6 +20,7 @@ const auth_helper_js_1 = require("./auth.helper.js");
 const googleClient = new google_auth_library_1.OAuth2Client(config_service_js_1.CLIENT_ID);
 class AuthService {
     _userRepo = new user_repository_js_1.UserRepository();
+    _r2 = new r2_service_js_1.default();
     siginUp = async (req, res, next) => {
         const { age, email, fName, lName, password, gender, phone } = req.body;
         const normalizedEmail = email.trim().toLowerCase();
@@ -218,36 +219,61 @@ class AuthService {
         });
         if (!user) {
             let profileImage = [];
+            let uploadedKey;
             if (picture) {
                 try {
-                    const uploaded = await cloudinary_js_1.default.uploader.upload(picture, {
-                        folder: "social-app/uploads/avatars",
-                        resource_type: "image",
-                    });
-                    profileImage = [
-                        {
-                            url: uploaded.secure_url,
-                            publicId: uploaded.public_id,
+                    const response = await fetch(picture);
+                    if (!response.ok) {
+                        throw new Error(`failed to download google profile picture: ${response.status}`);
+                    }
+                    const buffer = Buffer.from(await response.arrayBuffer());
+                    const originalname = decodeURIComponent(new URL(picture).pathname.split("/").pop() ?? "") || "google-profile.jpg";
+                    uploadedKey = await this._r2.uploadFile({
+                        path: "social-app/avatars",
+                        file: {
+                            fieldname: "profileImage",
+                            originalname,
+                            encoding: "7bit",
+                            mimetype: response.headers.get("content-type") ??
+                                "image/jpeg",
+                            buffer,
+                            size: buffer.length,
                         },
-                    ];
+                    });
+                    profileImage = [uploadedKey];
                 }
                 catch (error) {
                     console.error("failed to upload google profile picture", error);
                 }
             }
-            const [created] = await this._userRepo.create({
-                fName: given_name,
-                lName: family_name,
-                email: email,
-                profileImage,
-                isConfirmed: Boolean(email_verified),
-                providor: user_enum_js_1.providorEnum.google,
-                password: (0, hash_js_1.Hash)((0, node_crypto_1.randomUUID)()),
-            });
+            let created;
+            try {
+                [created] = await this._userRepo.create({
+                    fName: given_name,
+                    lName: family_name,
+                    email: email,
+                    profileImage,
+                    isConfirmed: Boolean(email_verified),
+                    providor: user_enum_js_1.providorEnum.google,
+                    password: (0, hash_js_1.Hash)((0, node_crypto_1.randomUUID)()),
+                });
+            }
+            catch (error) {
+                if (uploadedKey) {
+                    await this._r2.deleteFile(uploadedKey).catch((cleanupError) => console.error("failed to clean up R2 upload", cleanupError));
+                }
+                throw error;
+            }
             if (!created) {
+                if (uploadedKey) {
+                    await this._r2.deleteFile(uploadedKey).catch((cleanupError) => console.error("failed to clean up R2 upload", cleanupError));
+                }
                 throw new globalErrorHandling_js_1.AppError("User creation failed", 500);
             }
             user = created;
+        }
+        if (!user) {
+            throw new globalErrorHandling_js_1.AppError("User creation failed", 500);
         }
         if (user.providor !== user_enum_js_1.providorEnum.google) {
             throw new globalErrorHandling_js_1.AppError(`login with your original provider = ${user.providor}`, 400);

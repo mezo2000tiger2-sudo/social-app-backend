@@ -1,17 +1,46 @@
 import { NextFunction, Request, Response } from "express";
+import { HydratedDocument } from "mongoose";
 import { IUser } from "../../models/user.model.js";
 import { UserRepository } from "../../repositories/user.repository.js";
 import { Compare, Hash } from "../../../common/security/hash.js";
 import { AppError } from "../../../common/utils/globalErrorHandling.js";
-import cloudinary from "../../../common/utils/cloudinary.js";
+import R2Service from "../../services/r2.service.js";
+import { getPreSignedUrls } from "../../../common/utils/r2.js";
 
 class UserService {
     private readonly _userRepo = new UserRepository();
+    private readonly _r2 = new R2Service();
+
+    private _serializeUser = async (user: HydratedDocument<IUser>) => {
+        const profileImageKeys = [...(user.profileImage ?? [])];
+        const profileImage = await getPreSignedUrls(profileImageKeys);
+
+        return {
+            ...user.toObject(),
+            profileImage,
+            profileImageKeys,
+        };
+    };
+
+    private _serializeUserObject = async (user: Record<string, any>) => {
+        const profileImageKeys = Array.isArray(user.profileImage)
+            ? user.profileImage.filter(
+                  (key: unknown): key is string => typeof key === "string",
+              )
+            : [];
+        const profileImage = await getPreSignedUrls(profileImageKeys);
+
+        return {
+            ...user,
+            profileImage,
+            profileImageKeys,
+        };
+    };
 
     getProfile = async (req: Request, res: Response, next: NextFunction) => {
         const user = req.user;
 
-        res.locals.data = user;
+        res.locals.data = await this._serializeUser(user);
         res.locals.statusCode = 200;
         next();
     };
@@ -19,9 +48,7 @@ class UserService {
         let updatedUser;
         const user = req.user!;
         const file = req.file;
-        const oldPublicIds = (user.profileImage ?? [])
-            .map((image) => image.publicId)
-            .filter((publicId): publicId is string => Boolean(publicId));
+        const oldKeys = [...(user.profileImage ?? [])];
         const { fName, lName, age, gender, phone } = req.body;
         if (!file && Object.keys(req.body).length === 0) {
             throw new AppError("at least one field is required", 400);
@@ -32,10 +59,15 @@ class UserService {
         if (age !== undefined) updateQuery.age = Number(age);
         if (gender !== undefined) updateQuery.gender = gender;
         if (phone !== undefined) updateQuery.phone = Number(phone);
-        if (file)
-            updateQuery.profileImage = [
-                { url: file.path, publicId: file.filename },
-            ];
+
+        let newKey: string | undefined;
+        if (file) {
+            newKey = await this._r2.uploadFile({
+                path: "social-app/avatars",
+                file,
+            });
+            updateQuery.profileImage = [newKey];
+        }
 
         try {
             updatedUser = await this._userRepo.findByIdAndUpdate({
@@ -44,32 +76,21 @@ class UserService {
             });
             if (!updatedUser) throw new AppError("user not found", 404);
         } catch (error) {
-            if (file) {
-                await cloudinary.uploader.destroy(file.filename, {
-                    resource_type: file.resource_type ?? "image",
-                });
+            if (newKey) {
+                await this._r2.deleteFile(newKey).catch((cleanupError) =>
+                    console.error("failed to clean up R2 upload", cleanupError),
+                );
             }
             throw error;
         }
 
-        if (file) {
-            for (const publicId of oldPublicIds) {
-                if (publicId === file.filename) continue;
-                try {
-                    await cloudinary.uploader.destroy(publicId, {
-                        resource_type: file.resource_type ?? "image",
-                    });
-                } catch (error) {
-                    console.error(
-                        "failed to delete old cloudinary image",
-                        publicId,
-                        error,
-                    );
-                }
-            }
+        if (newKey && oldKeys.length) {
+            await this._r2.deleteFiles(oldKeys).catch((cleanupError) =>
+                console.error("failed to delete old R2 files", cleanupError),
+            );
         }
 
-        res.locals.data = updatedUser;
+        res.locals.data = await this._serializeUser(updatedUser);
         res.locals.statusCode = 200;
         next();
     };
@@ -96,8 +117,11 @@ class UserService {
             },
         });
 
-        res.locals.data = users;
+        res.locals.data = await Promise.all(
+            users.map((user) => this._serializeUserObject(user.toObject())),
+        );
         res.locals.statusCode = 200;
+        next();
     };
 
     updatePassword = async (
@@ -120,7 +144,9 @@ class UserService {
             },
         });
 
-        res.locals.data = updatedUser;
+        res.locals.data = updatedUser
+            ? await this._serializeUser(updatedUser)
+            : updatedUser;
         res.locals.statusCode = 201;
         next();
     };

@@ -1,8 +1,7 @@
 import { Router } from "express";
 import PS from "./post.service.js";
 import { authentication } from "../../../common/middleware/authentecation.js";
-import { multerCloudinary } from "../../../common/middleware/multer.cloudinary.js";
-import { MulterEnum } from "../../../common/enum/multer.enum.js";
+import multerCloud from "../../../common/middleware/multer.cloud.js";
 import { Validation } from "../../../common/middleware/validation.js";
 import { setFolderId } from "../../../common/middleware/setFolderId.js";
 import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
@@ -26,19 +25,13 @@ postRoute.use('/:postId/comments',commentRoute)
 postRoute.post('/create-post',
     authentication,
     setFolderId,
-    multerCloudinary({
-            customStorage: (req) => `${String(req.user?._id)}/posts/${req.folderId}`,
-            customTypes: MulterEnum.image,
-        }).array("attachments",5),
+    multerCloud({}).array("attachments", 5),
         Validation(createPostSchema),
     PS.createPost,GlobalSuccessResponse)
 postRoute.put('/update-post/:postId',
     authentication,
     setPostFolderId,
-    multerCloudinary({
-            customStorage: (req) => `${String(req.user?._id)}/posts/${req.folderId}`,
-            customTypes: MulterEnum.image,
-        }).array("attachments",5),
+    multerCloud({}).array("attachments", 5),
         Validation(updatePostSchema),
     PS.updatePost,GlobalSuccessResponse)
 

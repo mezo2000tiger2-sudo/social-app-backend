@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 declare class AuthService {
     private readonly _userRepo;
+    private readonly _r2;
     siginUp: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     signIn: (req: Request, res: Response, next: NextFunction) => Promise<void>;
     confrimEmail: (req: Request, res: Response, next: NextFunction) => Promise<void>;

@@ -2,8 +2,7 @@ import { Router } from "express";
 import { authentication } from "../../../common/middleware/authentecation.js";
 import { Validation } from "../../../common/middleware/validation.js";
 import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
-import { multerCloudinary } from "../../../common/middleware/multer.cloudinary.js";
-import { MulterEnum } from "../../../common/enum/multer.enum.js";
+import multerCloud from "../../../common/middleware/multer.cloud.js";
 import { setFolderId } from "../../../common/middleware/setFolderId.js";
 import CS from "./comment.service.js";
 import { setComment, setCommentFolderId } from "./comment.helper.js";
@@ -18,10 +17,7 @@ import {
 
 const commentRoute = Router({mergeParams:true});
 
-const commentUploads = multerCloudinary({
-    customStorage: (req) => `${String(req.user?._id)}/comments/${req.folderId}`,
-    customTypes: MulterEnum.image,
-});
+const commentUploads = multerCloud({});
 
 commentRoute.post(
     "/",

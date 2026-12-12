@@ -8,10 +8,7 @@ export interface IComment {
     onModel: OnModelEnum;
     createdAt?: Date;
     folderId?: string;
-    attachments: {
-        url: string;
-        publicId: string;
-    }[];
+    attachments: string[];
     updatedAt?: Date;
 
 }
@@ -31,12 +28,10 @@ const commentSchema = new mongoose.Schema<IComment>(
             ref: "User",
             required: [true, "comment author is required"],
         },
-        attachments: [
-            {
-                url: { type: String, required: true },
-                publicId: { type: String, required: true },
-            },
-        ],
+        attachments: {
+            type: [String],
+            default: [],
+        },
         folderId: { type: String, trim: true },
         refId: {
             type: Types.ObjectId,

@@ -15,7 +15,7 @@ export const generalRules = {
         destination: z.string().optional(),
         filename: z.string().optional(),
         path: z.string().optional(),
-        buffer:z.string().optional(),
+        buffer: z.instanceof(Buffer).optional(),
         size: z.number().optional()
     }),
     email: z.string().email(),
