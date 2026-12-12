@@ -30,11 +30,11 @@ const multerCloud = ({
         if (customTypes.includes(file.mimetype)) {
             cb(null, true);
         } else {
-            cb(new AppError("invalid file type"));
+            cb(new AppError("invalid file type",400 ));
         }
     }
 
-    const upload = multer({ storage, fileFilter });
+    const upload = multer({ storage, fileFilter,limits: { fileSize: 1024 * 1024 * 5 } });
     return upload;
 };
 
