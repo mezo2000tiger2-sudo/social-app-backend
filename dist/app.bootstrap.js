@@ -41,71 +41,6 @@ const bootstrap = async () => {
     app.use("/posts", post_controller_js_1.default);
     app.use("/comments", comment_controller_js_1.default);
     app.use("/alerts", alert_controller_js_1.default);
-    // app.get(
-    //     "/upload/pre-signed/*path",
-    //     async (req: Request, res: Response, next: NextFunction) => {
-    //         const { download } = req.query;
-    //         const { path } = req.params as { path: string[] };
-    //         const Key = path.join("/");
-    //         const url = await new S3Service().getPreSignedUrl({
-    //             Key,
-    //             download: download == "true",
-    //         });
-    //         res.locals.data = url;
-    //         res.locals.statusCode = 200;
-    //         next();
-    //     },
-    //     GlobalSuccessResponse,
-    // );
-    // app.get(
-    //     "/upload",
-    //     async (req: Request, res: Response, next: NextFunction) => {
-    //         const { folderName } = req.query;
-    //         if (typeof folderName !== "string") {
-    //             throw new AppError(
-    //                 "folderName query parameter is required",
-    //                 400,
-    //             );
-    //         }
-    //         const { Contents } = await new S3Service().getFiles(folderName);
-    //         const data = Contents?.map((file) => {
-    //             return { key: file.Key };
-    //         });
-    //         res.locals.data = data;
-    //         res.locals.statusCode = 200;
-    //         next();
-    //     },
-    //     GlobalSuccessResponse,
-    // );
-    // app.get(
-    //     "/upload/*path",
-    //     async (req: Request, res: Response, next: NextFunction) => {
-    //         const { dowenload } = req.query;
-    //         const { path } = req.params as { path: string[] };
-    //         const Key = path.join("/");
-    //         const result = await new S3Service().getFile(Key);
-    //         const body = result.Body as NodeJS.ReadableStream;
-    //         res.setHeader("Content-type", result.ContentType!);
-    //         res.setHeader("cross-origin-resource-policy", "cross-origin");
-    //         res.setHeader("content-disposition", "cross-origin");
-    //         if (dowenload && dowenload == "true") {
-    //             res.setHeader(
-    //                 "Content-Disposition",
-    //                 `attachment; filename="${path.pop}"`,
-    //             );
-    //         }
-    //         pipeline(body, res);
-    //     },
-    // );
-    // app.get(
-    //     "/",
-    //     (req: Request, res: Response, next: NextFunction) => {
-    //         res.locals.message = "welcome to my app";
-    //         res.locals.statusCode = 200;
-    //         next();
-    //     },
-    //     GlobalSuccessResponse,
-    // );
     const users = [
         { id: 1, name: "ahmed", age: "20", gender: "male" },
         { id: 2, name: "ali", age: "22", gender: "male" },
@@ -165,13 +100,26 @@ const bootstrap = async () => {
                         id: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLInt) },
                         name: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLString) },
                         age: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLString) },
-                        gender: { type: new graphql_1.GraphQLNonNull(graphql_1.GraphQLString) },
+                        gender: { type: new graphql_1.GraphQLNonNull(new graphql_1.GraphQLEnumType({
+                                name: 'createUserEnum',
+                                values: {
+                                    male: { value: 'male' },
+                                    female: { value: 'female' },
+                                }
+                            })) },
                     },
-                    resolve: (parent, args) => {
+                    resolve: (parent, args, context) => {
                         const { id, name, age, gender } = args;
                         const userExists = users.find(user => user.id === id);
                         if (userExists) {
-                            throw new Error(`User with id ${id} already exists.`);
+                            throw new graphql_1.GraphQLError(`User with id ${id} already exists.`, {
+                                extensions: {
+                                    code: 'USER_ALREADY_EXISTS',
+                                    http: {
+                                        status: 409
+                                    }
+                                }
+                            });
                         }
                         users.push({ id, name, age, gender });
                         return { id, name, age, gender };

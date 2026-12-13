@@ -320,11 +320,13 @@ class PostService {
         const post = await this._postRepo.findOne({
             filter: {
                 _id: postId,
+                $or: [...PostAvaliability(req)],
             },
         });
         if (!post) {
             throw new AppError("post not found", 404);
         }
+
         const isLike = post.likes?.some(
             (id) => id.toString() === req.user._id.toString(),
         );
@@ -336,33 +338,38 @@ class PostService {
             filter: {
                 _id: postId,
                 $or: [...PostAvaliability(req)],
-                likes: { $in: [req.user._id] },
+                likes: isLike
+                    ? { $in: [req.user._id] }
+                    : { $nin: [req.user._id] },
             },
             update: updateQuery,
+            options: { new: true },
         });
-        if (post) {
-            if (
-                !isLike &&
-                post.createdBy.toString() !== req.user._id.toString()
-            ) {
-                await notificationService.notify({
-                    recipient_id: post.createdBy,
+
+        if (!postUpdated) {
+            throw new AppError("failed to update like", 409);
+        }
+
+        if (!isLike) {
+            await notificationService
+                .notify({
+                    recipient_id: postUpdated.createdBy,
                     sender_id: req.user._id,
                     type: "post_like",
-                    target_id: post._id,
+                    target_id: postUpdated._id,
                     data: {
                         title: `${req.user.fName} liked your post`,
                         body: `${req.user.fName} liked your post`,
                     },
-                });
-            }
-
-            res.locals.data = postUpdated
-                ? await this._serializePost(postUpdated)
-                : postUpdated;
-            res.locals.statusCode = 200;
-            next();
+                })
+                .catch((error) =>
+                    console.error("failed to send like notification", error),
+                );
         }
+
+        res.locals.data = await this._serializePost(postUpdated);
+        res.locals.statusCode = 200;
+        next();
     };
 }
 
