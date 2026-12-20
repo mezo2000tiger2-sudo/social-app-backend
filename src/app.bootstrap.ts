@@ -15,11 +15,14 @@ import RedisService from "./DB/connectRedis.js";
 import postRoute from "./DB/modules/post/post.controller.js";
 import commentRoute from "./DB/modules/comment/comment.controller.js";
 import { createHandler } from "graphql-http/lib/use/express";
-import {graphql_schema} from "./DB/modules/graphql/graphql.fields.js";
-import { authentication } from "./common/middleware/authentecation.js";
+import { graphql_schema } from "./DB/modules/graphql/graphql.fields.js";
+import socketGateway from "./DB/modules/gateway/socket.gateway.js";
+import R2Service from "./DB/services/r2.service.js";
+import {pipeline} from 'node:stream'
 
 const port = PORT;
 const app = express();
+const r2Service = new R2Service();
 
 const limiter = rateLimit({
     windowMs: 60 * 1000,
@@ -32,8 +35,12 @@ const limiter = rateLimit({
 
 const bootstrap = async () => {
     app.set("strict routing", true);
-    await connectDb(port, app);
+    await connectDb();
     await RedisService.Connect_Redis();
+    const httpServer = app.listen(port, () => {
+        console.log(`Server is running on port ${port}`);
+    });
+    await socketGateway.initIo(httpServer);
 
     app.use(limiter, helmet(), express.json());
     app.use(
@@ -48,17 +55,39 @@ const bootstrap = async () => {
     app.use("/comments", commentRoute);
     app.use("/alerts", alertRoute);
 
-    const users=[
-        {id:1,name:"ahmed",age:"20",gender:"male"},
-        {id:2,name:"ali",age:"22",gender:"male"},
-        {id:3,name:"mohamed",age:"25",gender:"male"},
-    ]
+    app.get("/upload/*path", async (req, res) => {
+        const { path } = req.params as { path: string[] };
+        const { download } = req.query;
+        const Key = path.join("/");
 
+        const file = await r2Service.getFile(Key);
+        if (!file.Body) throw new AppError("file not found", 404);
+        const stream = file.Body as unknown as NodeJS.ReadableStream;
 
-    app.use("/graphql", createHandler({
-        schema: graphql_schema,
-        context: (req) => ({ req }),
-    }));
+        res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+        res.setHeader(
+            "Content-Type",
+            file.ContentType ?? "application/octet-stream",
+        );
+        if (download === "true") {
+            const filename = path.at(-1)!;
+            res.setHeader(
+                "Content-Disposition",
+                `attachment; filename="${filename.replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
+            );
+        }
+        pipeline(stream, res, (error) => {
+            if (error) console.error("File stream failed:", error);
+        });
+    });
+
+    app.use(
+        "/graphql",
+        createHandler({
+            schema: graphql_schema,
+            context: (req) => ({ req }),
+        }),
+    );
 
     app.use("{/*demo}", (req, res) => {
         throw new AppError(

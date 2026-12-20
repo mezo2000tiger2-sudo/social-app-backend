@@ -6,7 +6,9 @@ import {
 } from "graphql";
 import {  UserType } from "./user.type.js";
 import { createUserArgs } from "./user.args.js";
-import { authentication_gql } from "../../../../common/middleware/authentecation.js";
+import { Validation_gql } from "../../../../common/middleware/validation.js";
+import { getuserSchema } from "../user.validation.js";
+import { decoded_and_fetch_user } from "../../../../common/middleware/authentecation.js";
 
 const users = [
     { id: 1, name: "ahmed", age: "20", gender: "male" },
@@ -26,7 +28,8 @@ export default class UserFields {
                 },
 
                 resolve: async(parent: any, args: any,context:any) => {
-                    const {user}=await authentication_gql(args.authorization)
+                    await Validation_gql(getuserSchema,args)
+                    const {user}=await decoded_and_fetch_user(args.authorization)
                     return  user
                 },
             },

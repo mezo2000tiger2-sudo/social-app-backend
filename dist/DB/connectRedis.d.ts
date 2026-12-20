@@ -42,6 +42,18 @@ export declare class RedisService {
     getFCMs(userId: Types.ObjectId): Promise<string[]>;
     hasFCMs(userId: Types.ObjectId): Promise<number>;
     removeFCMUser(userId: Types.ObjectId): Promise<number>;
+    SocketKey(userId: Types.ObjectId): string;
+    addSocket({ userId, SocketToken, }: {
+        userId: Types.ObjectId;
+        SocketToken: string;
+    }): Promise<number>;
+    removeSocket({ userId, SocketToken, }: {
+        userId: Types.ObjectId;
+        SocketToken: string;
+    }): Promise<number>;
+    getSockets(userId: Types.ObjectId): Promise<string[]>;
+    hasSockets(userId: Types.ObjectId): Promise<number>;
+    removeSocketUser(userId: Types.ObjectId): Promise<number>;
 }
 declare const _default: RedisService;
 export default _default;

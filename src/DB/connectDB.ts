@@ -2,13 +2,11 @@ import mongoose from "mongoose";
 import { Application } from "express";
 import { DB_URI } from "../config/config.service.js";
 
-const connectDb = async (port:number , app:Application) => {
+const connectDb = async () => {
     try {
         await mongoose.connect(DB_URI);
 
-            app.listen(port, () => {
-            console.log(`Server is running on port ${port}`);
-        });
+            
         console.log("Connected to MongoDB");
 
     }
