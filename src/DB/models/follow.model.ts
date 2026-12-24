@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { AppError } from "../../common/utils/globalErrorHandling.js";
+import { softDelete } from "../../common/utils/softDelete.js";
 
 export interface IFollow {
     follower: mongoose.Types.ObjectId;
@@ -35,6 +36,9 @@ followSchema.pre("validate", function () {
 followSchema.index({ follower: 1, following: 1 }, { unique: true });
 followSchema.index({ following: 1, createdAt: -1 });
 followSchema.index({ follower: 1, createdAt: -1 });
+
+softDelete<IFollow>(followSchema)
+
 
 const followModel: mongoose.Model<IFollow> =
     mongoose.models.Follow || mongoose.model<IFollow>("Follow", followSchema);

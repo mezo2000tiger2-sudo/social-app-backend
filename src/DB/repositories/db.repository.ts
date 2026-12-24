@@ -18,9 +18,11 @@ export abstract class DBRepository<T> {
     findOne = async ({
         filter,
         options = {},
+        projection,
     }: {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
+        projection?: ProjectionType<T>;
     }) => {
         const { limit, skip, sort, lean, populate, select, session } = options;
         const query = this.model.findOne(filter);
@@ -29,6 +31,7 @@ export abstract class DBRepository<T> {
         if (skip) query.skip(skip);
         if (sort) query.sort(sort);
         if (select) query.select(select);
+        if (projection) query.select(projection);
         if (lean) query.lean();
         if (populate) query.populate(populate as PopulateOptions);
         if (session) query.session(session);
@@ -39,9 +42,11 @@ export abstract class DBRepository<T> {
     find = async ({
         filter = {},
         options = {},
+        projection,
     }: {
         filter?: QueryFilter<T>;
         options?: QueryOptions<T>;
+        projection?: ProjectionType<T>;
     }) => {
         const { limit, skip, sort, lean, populate, select, session } = options;
         const query = this.model.find(filter);
@@ -50,6 +55,7 @@ export abstract class DBRepository<T> {
         if (skip) query.skip(skip);
         if (sort) query.sort(sort);
         if (select) query.select(select);
+        if (projection) query.select(projection);
         if (lean) query.lean();
         if (populate) query.populate(populate as PopulateOptions);
         if (session) query.session(session);
@@ -62,13 +68,13 @@ export abstract class DBRepository<T> {
         limit = 10,
         populate,
         sort,
-        search
+        search,
     }: {
         page?: number | string;
         limit?: number | string;
         populate?: PopulateOptions | (string | PopulateOptions)[];
         sort?: string;
-        search?:QueryFilter<T>;
+        search?: QueryFilter<T>;
     }) => {
         page = Number(page) || 1;
         limit = Number(limit) || 10;
@@ -77,12 +83,17 @@ export abstract class DBRepository<T> {
         if (limit < 0) limit = 10;
 
         const skip = (page - 1) * limit;
-        const [data,totalDoc]=await Promise.all([
-            await this.model.find({...(search ?? {})}).skip(skip).limit(limit).populate((populate??[])).sort(sort),
-            this.model.countDocuments({...(search ?? {})})
-        ])
+        const [data, totalDoc] = await Promise.all([
+            await this.model
+                .find({ ...(search ?? {}) })
+                .skip(skip)
+                .limit(limit)
+                .populate(populate ?? [])
+                .sort(sort),
+            this.model.countDocuments({ ...(search ?? {}) }),
+        ]);
         const totalPages = Math.ceil(totalDoc / limit);
-        return { data,meta:{totalDoc,totalPages,page,limit} };
+        return { data, meta: { totalDoc, totalPages, page, limit } };
     };
 
     countDocuments = async ({

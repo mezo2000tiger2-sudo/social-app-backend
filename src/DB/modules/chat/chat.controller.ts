@@ -7,6 +7,7 @@ import { setFolderId } from "../../../common/middleware/setFolderId.js";
 import { GlobalSuccessResponse } from "../../../common/middleware/successResponse.js";
 
 const chatRoute = Router();
+chatRoute.get('/:userId',authentication,CS.getChat,GlobalSuccessResponse)
 
 
 export default chatRoute;

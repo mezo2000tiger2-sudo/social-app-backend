@@ -1,5 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { AllowEnum, AvailabilityEnum, OnModelEnum } from "../../common/enum/user.enum.js";
+import { softDelete } from "../../common/utils/softDelete.js";
 
 export interface IPost {
     content: string;
@@ -56,6 +57,8 @@ PostScheme.virtual('Comments',{
 })
 
 PostScheme.index({ createdBy: 1, createdAt: -1 });
+
+softDelete<IPost>(PostScheme)
 
 const PostModel =
     mongoose.models.Post || mongoose.model<IPost>("Post", PostScheme);

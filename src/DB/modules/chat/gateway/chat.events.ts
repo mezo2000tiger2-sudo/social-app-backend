@@ -10,5 +10,10 @@ class ChatEvents {
                 await chatService.hi(socket,io)
             });
         };
+        sendMessage=async (socket:Socket,io:Server)=>{
+            socket.on('sendMessage',async (data)=>{
+                await chatService.sendMessage(socket ,io,data)
+            })
+        }
 }
 export default new ChatEvents()

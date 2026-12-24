@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose, { Types } from "mongoose";
 import { GenderEnum, providorEnum, roleEnum } from "../../common/enum/user.enum.js";
 export interface IUser {
     fName: string;
@@ -9,10 +9,10 @@ export interface IUser {
     gender?: GenderEnum | undefined;
     role?: roleEnum | undefined;
     isConfirmed: Boolean;
+    friends?: Types.ObjectId[];
     phone?: number | undefined;
     age: number;
     providor: providorEnum;
-    isDeleted?: Boolean;
     changeCredentialsAt?: Date;
 }
 declare const userModel: mongoose.Model<IUser>;

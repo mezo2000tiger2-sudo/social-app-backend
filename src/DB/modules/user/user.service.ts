@@ -38,7 +38,18 @@ class UserService {
     };
 
     getProfile = async (req: Request, res: Response, next: NextFunction) => {
-        const user = req.user;
+        // const user = req.user;
+        const user=await this._userRepo.findOne({
+            filter:{_id:req.user._id},
+            options:{
+                populate:[
+                    {
+                        path:'friends'
+                    }
+                ]
+            }
+        })
+        if (!user) throw new AppError("user not found", 404);
 
         res.locals.data = await this._serializeUser(user);
         res.locals.statusCode = 200;

@@ -1,4 +1,4 @@
-import { Model, MongooseUpdateQueryOptions, PopulateOptions, Types, UpdateQuery } from "mongoose";
+import { Model, MongooseUpdateQueryOptions, PopulateOptions, ProjectionType, Types, UpdateQuery } from "mongoose";
 import { QueryFilter, QueryOptions } from "mongoose";
 export declare abstract class DBRepository<T> {
     readonly model: Model<T>;
@@ -6,19 +6,21 @@ export declare abstract class DBRepository<T> {
     create: (data: Partial<T>) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>>[]>;
-    findOne: ({ filter, options, }: {
+    findOne: ({ filter, options, projection, }: {
         filter: QueryFilter<T>;
         options?: QueryOptions<T>;
+        projection?: ProjectionType<T>;
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>> | null>;
-    find: ({ filter, options, }: {
+    find: ({ filter, options, projection, }: {
         filter?: QueryFilter<T>;
         options?: QueryOptions<T>;
+        projection?: ProjectionType<T>;
     }) => Promise<import("mongoose").IfAny<T, any, import("mongoose").Document<unknown, {}, T, {}, import("mongoose").DefaultSchemaOptions> & import("mongoose").Require_id<T> & {
         __v: number;
     } & import("mongoose").AddDefaultId<T, {}, import("mongoose").DefaultSchemaOptions>>[]>;
-    paginate: ({ page, limit, populate, sort, search }: {
+    paginate: ({ page, limit, populate, sort, search, }: {
         page?: number | string;
         limit?: number | string;
         populate?: PopulateOptions | (string | PopulateOptions)[];

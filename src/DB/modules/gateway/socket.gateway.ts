@@ -14,10 +14,18 @@ class SocketGateway{
             });
         
             io.use(async (socket:Socket, next) => {
-                const {authorization} = socket.handshake.auth || socket.handshake.headers;
-                const {user} = await decoded_and_fetch_user(authorization);
-                socket.data.user = user ;
-                next();
+                try {
+                    const authorization =
+                        socket.handshake.auth?.authorization ??
+                        socket.handshake.headers.authorization;
+                    const {user} = await decoded_and_fetch_user(authorization);
+                    socket.data.user = user ;
+                    next();
+                } catch (error) {
+                    // throwing here is an unhandled rejection and crashes the process,
+                    // so report the failure through next() instead
+                    next(new Error("unauthorized"));
+                }
             });
         
             io.on("connection", async(socket:Socket) => {

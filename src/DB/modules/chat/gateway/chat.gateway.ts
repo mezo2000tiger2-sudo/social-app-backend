@@ -6,7 +6,8 @@ class ChatGateway {
 
     registerEvents = async (socket: Socket,io:Server) => {
 
-        await chatEvents.hi(socket,io)
+        await chatEvents.hi(socket,io),
+        await chatEvents.sendMessage(socket,io)
     };
 }
 export default new ChatGateway()

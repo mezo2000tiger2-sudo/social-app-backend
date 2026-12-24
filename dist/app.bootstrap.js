@@ -21,6 +21,7 @@ const graphql_fields_js_1 = require("./DB/modules/graphql/graphql.fields.js");
 const socket_gateway_js_1 = __importDefault(require("./DB/modules/gateway/socket.gateway.js"));
 const r2_service_js_1 = __importDefault(require("./DB/services/r2.service.js"));
 const node_stream_1 = require("node:stream");
+const chat_controller_js_1 = __importDefault(require("./DB/modules/chat/chat.controller.js"));
 const port = config_service_js_1.PORT;
 const app = (0, express_1.default)();
 const r2Service = new r2_service_js_1.default();
@@ -49,6 +50,7 @@ const bootstrap = async () => {
     app.use("/posts", post_controller_js_1.default);
     app.use("/comments", comment_controller_js_1.default);
     app.use("/alerts", alert_controller_js_1.default);
+    app.use("/chat", chat_controller_js_1.default);
     app.get("/upload/*path", async (req, res) => {
         const { path } = req.params;
         const { download } = req.query;

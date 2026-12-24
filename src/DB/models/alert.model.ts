@@ -1,4 +1,5 @@
 import mongoose, { Types } from "mongoose";
+import { softDelete } from "../../common/utils/softDelete.js";
 
 export interface IAlert {
     recipient_id: Types.ObjectId;
@@ -53,6 +54,8 @@ alertSchema.index({
     is_read: 1,
     created_at: -1,
 });
+
+softDelete<IAlert>(alertSchema)
 
 const alertModel: mongoose.Model<IAlert> =
     mongoose.models.Alert || mongoose.model<IAlert>("Alert", alertSchema);

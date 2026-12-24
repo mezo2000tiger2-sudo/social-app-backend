@@ -19,6 +19,7 @@ import { graphql_schema } from "./DB/modules/graphql/graphql.fields.js";
 import socketGateway from "./DB/modules/gateway/socket.gateway.js";
 import R2Service from "./DB/services/r2.service.js";
 import {pipeline} from 'node:stream'
+import chatRoute from "./DB/modules/chat/chat.controller.js";
 
 const port = PORT;
 const app = express();
@@ -54,6 +55,7 @@ const bootstrap = async () => {
     app.use("/posts", postRoute);
     app.use("/comments", commentRoute);
     app.use("/alerts", alertRoute);
+    app.use("/chat", chatRoute);
 
     app.get("/upload/*path", async (req, res) => {
         const { path } = req.params as { path: string[] };

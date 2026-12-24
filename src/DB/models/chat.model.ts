@@ -1,4 +1,5 @@
 import mongoose, { Types } from "mongoose";
+import { softDelete } from "../../common/utils/softDelete.js";
 
 export interface IMessage{
     content:string,
@@ -31,7 +32,7 @@ const chatSchema = new mongoose.Schema<IChat>({
     createdBy:{type:Types.ObjectId,ref:'User'},
     group:{type:String},
     groupImage:{type:String},
-    roomId:{trype:String}
+    roomId:{type:String}
 
 
 },{
@@ -42,7 +43,7 @@ const chatSchema = new mongoose.Schema<IChat>({
     toObject: { virtuals: true },
 })
 
-
+softDelete<IMessage>(messageSchema)
 
 
 const chatModel: mongoose.Model<IChat> =

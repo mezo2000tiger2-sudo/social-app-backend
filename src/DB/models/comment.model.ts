@@ -1,5 +1,6 @@
 import mongoose, { Types } from "mongoose";
 import { OnModelEnum } from "../../common/enum/user.enum.js";
+import { softDelete } from "../../common/utils/softDelete.js";
 
 export interface IComment {
     content: string;
@@ -62,6 +63,9 @@ commentSchema.virtual('replies',{
 commentSchema.index({ refId: 1, createdAt: -1 });
 commentSchema.index({ createdBy: 1, createdAt: -1 });
 commentSchema.index({ refId: 1});
+
+
+softDelete<IComment>(commentSchema)
 
 const commentModel: mongoose.Model<IComment> =
     mongoose.models.Comment ||
